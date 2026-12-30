@@ -328,7 +328,9 @@ void SvkMain::CreateOcclusionPipeline()
   rasterizer.lineWidth = 1.0f;
   rasterizer.depthBiasEnable = VK_FALSE;
   rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
-  rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
+  // The occlusion quad is only a visibility probe; its winding must not
+  // depend on the orientation of the point's screen-space rectangle.
+  rasterizer.cullMode = VK_CULL_MODE_NONE;
   rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; 
 
   VkPipelineMultisampleStateCreateInfo multisampling = {};
@@ -341,7 +343,7 @@ void SvkMain::CreateOcclusionPipeline()
   depthStencil.depthTestEnable = VK_TRUE;
   // disable depth write as occlusion query just checks
   depthStencil.depthWriteEnable = VK_FALSE;
-  depthStencil.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+  depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
   depthStencil.stencilTestEnable = VK_FALSE;
   depthStencil.depthBoundsTestEnable = VK_FALSE;
 

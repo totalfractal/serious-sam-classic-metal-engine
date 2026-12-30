@@ -56,6 +56,15 @@ CStaticStackArray<DepthInfo> _adiDelayed;  // active delayed points
 CStaticStackArray<CTVERTEX> _avtxDelayed;  
 CStaticStackArray<COLOR>    _acolDelayed;  
 
+#ifdef SE1_VULKAN
+// Occlusion queries are recorded after the scene has been drawn. Query results
+// become available only after that frame's command buffer has finished, so the
+// IDs are kept per command buffer and matched back to depth points next time
+// the same command buffer is reused.
+static INDEX    _aiVkQueryPointID[gl_VkMaxCmdBufferCount][SVK_OCCLUSION_QUERIES_MAX];
+static uint32_t _actVkQueryPoints[gl_VkMaxCmdBufferCount] = {};
+#endif // SE1_VULKAN
+
 // read depth buffer and update visibility flag of depth points
 static void UpdateDepthPointsVisibility( const CDrawPort *pdp, const INDEX iMirrorLevel,
                                          DepthInfo *pdi, const INDEX ctCount)
@@ -195,68 +204,6 @@ static void UpdateDepthPointsVisibility( const CDrawPort *pdp, const INDEX iMirr
     return;
   }
 #endif // SE1_D3D
-
-#ifdef SE1_VULKAN
-  if (eAPI == GAT_VK)
-  {
-    _sfStats.StartTimer(CStatForm::STI_GFXAPI);
-
-    ASSERT(ctCount < SVK_OCCLUSION_QUERIES_MAX);
-
-    if (ctCount == 0)
-    {
-      return;
-    }
-
-    struct
-    {
-      uint32_t queryId;
-      INDEX pdiId;
-    } queries[SVK_OCCLUSION_QUERIES_MAX];
-
-    uint32_t queryCount = 0;
-
-    const uint32_t deltafrom = 0;
-    const uint32_t deltato = 1;
-
-    for (INDEX idi = 0; idi < ctCount; idi++)
-    {
-      DepthInfo &di = pdi[idi];
-
-      // skip if not in required mirror level or was already checked in this iteration
-      if (iMirrorLevel != di.di_iMirrorLevel || _iCheckIteration != di.di_iSwapLastRequest) 
-      {
-        continue;
-      }
-      float fromx = ((float)di.di_pixI - pdp->dp_MinI - deltafrom) / pdp->GetWidth();
-      float fromy = ((float)di.di_pixJ - pdp->dp_MinJ - deltafrom) / pdp->GetHeight();
-      float tox = ((float)di.di_pixI - pdp->dp_MinI + deltato) / pdp->GetWidth();
-      float toy = ((float)di.di_pixJ - pdp->dp_MinJ + deltato) / pdp->GetHeight();
-
-      fromx = fromx * 2 - 1;
-      fromy = fromy * 2 - 1;
-      tox = tox * 2 - 1;
-      toy = toy * 2 - 1;
-
-      queries[queryCount].pdiId = idi;
-      queries[queryCount].queryId = _pGfx->gl_SvkMain->CreateOcclusionQuery(fromx, fromy, tox, toy, di.di_fOoK);
-
-      queryCount++;
-    }
-
-    uint32_t results[SVK_OCCLUSION_QUERIES_MAX] = {};
-    _pGfx->gl_SvkMain->GetOcclusionResults(queries[0].queryId, queryCount, results);
-
-    // get query results
-    for (uint32_t i = 0; i < queryCount; i++)
-    {
-      pdi[queries[i].pdiId].di_bVisible = results[i] > 0;
-    }
-
-    _sfStats.StopTimer(CStatForm::STI_GFXAPI);
-    return;
-  }
-#endif // SE1_VULKAN
 }
 
 
@@ -355,9 +302,143 @@ extern void CheckDelayedDepthPoints( const CDrawPort *pdp, INDEX iMirrorLevel/*=
 
   // check and update visibility of what has left
   ASSERT( ctPoints == _adiDelayed.Count());
-  if( ctPoints>0) UpdateDepthPointsVisibility( pdp, iMirrorLevel, &_adiDelayed[0], ctPoints);
+#ifdef SE1_VULKAN
+  // Vulkan must not record occlusion tests before the scene is drawn. Its
+  // results are applied by VulkanCompleteDelayedDepthQueries() after the
+  // command buffer that recorded them has completed.
+  if( ctPoints>0 && _pGfx->gl_eCurrentAPI!=GAT_VK)
+#else
+  if( ctPoints>0)
+#endif // SE1_VULKAN
+  {
+    UpdateDepthPointsVisibility( pdp, iMirrorLevel, &_adiDelayed[0], ctPoints);
+  }
 
   // mark checking
   _iCheckIteration++;
 }
 
+#ifdef SE1_VULKAN
+
+// Record one-pixel occlusion tests for all depth points requested during this
+// frame. Must be called after the scene has been drawn, while the command
+// buffer is still inside the frame's render pass.
+extern void VulkanRecordDelayedDepthQueries( const CDrawPort *pdp)
+{
+  if( _pGfx->gl_eCurrentAPI!=GAT_VK || pdp==NULL || _pGfx->gl_SvkMain==NULL) return;
+
+  SvkMain *pMain = _pGfx->gl_SvkMain;
+  const uint32_t iCmd = pMain->gl_VkCmdBufferCurrent;
+  ASSERT( iCmd<gl_VkMaxCmdBufferCount);
+
+  // Record once per command buffer. Another top-level view rendered in the
+  // same frame uses the visibility obtained from these queries next frame.
+  if( _actVkQueryPoints[iCmd]!=0) return;
+
+  const PIX pixWidth = pdp->GetWidth();
+  const PIX pixHeight = pdp->GetHeight();
+  if( pixWidth<=0 || pixHeight<=0) return;
+
+  INDEX ctQueries = 0;
+  for( INDEX i=0; i<_adiDelayed.Count(); i++) {
+    const DepthInfo &di = _adiDelayed[i];
+    if( di.di_iMirrorLevel!=0 || di.di_iSwapLastRequest!=_iCheckIteration) continue;
+    if( ctQueries>=SVK_OCCLUSION_QUERIES_MAX) break;
+    ctQueries++;
+  }
+  if( ctQueries==0) return;
+
+  const VkViewport vpOld = pMain->gl_VkCurrentViewport;
+  const VkRect2D scOld = pMain->gl_VkCurrentScissor;
+
+  VkViewport vp = {};
+  vp.x = (float)pdp->dp_MinI;
+  vp.y = (float)pdp->dp_MinJ;
+  vp.width = (float)pixWidth;
+  vp.height = (float)pixHeight;
+  vp.minDepth = 0.0f;
+  vp.maxDepth = 1.0f;
+
+  VkRect2D sc = {};
+  sc.offset.x = pdp->dp_MinI;
+  sc.offset.y = pdp->dp_MinJ;
+  sc.extent.width = pixWidth;
+  sc.extent.height = pixHeight;
+
+  VkCommandBuffer cmd = pMain->gl_VkCmdBuffers[iCmd];
+  vkCmdSetViewport(cmd, 0, 1, &vp);
+  vkCmdSetScissor(cmd, 0, 1, &sc);
+
+  uint32_t ctRecorded = 0;
+  for( INDEX i=0; i<_adiDelayed.Count() && ctRecorded<ctQueries; i++) {
+    const DepthInfo &di = _adiDelayed[i];
+    if( di.di_iMirrorLevel!=0 || di.di_iSwapLastRequest!=_iCheckIteration) continue;
+
+    float fromx = ((float)di.di_pixI - pdp->dp_MinI) / pixWidth;
+    float fromy = ((float)di.di_pixJ - pdp->dp_MinJ) / pixHeight;
+    float tox = ((float)di.di_pixI - pdp->dp_MinI + 1) / pixWidth;
+    float toy = ((float)di.di_pixJ - pdp->dp_MinJ + 1) / pixHeight;
+
+    fromx = fromx * 2.0f - 1.0f;
+    fromy = fromy * 2.0f - 1.0f;
+    tox = tox * 2.0f - 1.0f;
+    toy = toy * 2.0f - 1.0f;
+
+    const uint32_t uiQuery = pMain->CreateOcclusionQuery(fromx, fromy, tox, toy, di.di_fOoK);
+    ASSERT( uiQuery==ctRecorded);
+    _aiVkQueryPointID[iCmd][ctRecorded] = di.di_iID;
+    ctRecorded++;
+  }
+
+  _actVkQueryPoints[iCmd] = ctRecorded;
+
+  vkCmdSetViewport(cmd, 0, 1, &vpOld);
+  vkCmdSetScissor(cmd, 0, 1, &scOld);
+}
+
+// True if the current command buffer's previous frame recorded queries whose
+// results have not been consumed yet.
+extern BOOL VulkanHasPendingDepthQueries(void)
+{
+  if( _pGfx->gl_SvkMain==NULL) return FALSE;
+  const uint32_t iCmd = _pGfx->gl_SvkMain->gl_VkCmdBufferCurrent;
+  return _actVkQueryPoints[iCmd]!=0;
+}
+
+// Must be called after the fence of the current command buffer has signaled
+// and before the query pool is reset for the next frame.
+extern void VulkanCompleteDelayedDepthQueries(void)
+{
+  SvkMain *pMain = _pGfx->gl_SvkMain;
+  if( pMain==NULL) return;
+
+  const uint32_t iCmd = pMain->gl_VkCmdBufferCurrent;
+  const uint32_t ctQueries = _actVkQueryPoints[iCmd];
+  if( ctQueries==0) return;
+
+  uint32_t auiResults[SVK_OCCLUSION_QUERIES_MAX] = {};
+  pMain->GetOcclusionResults(0, ctQueries, auiResults);
+
+  for( uint32_t i=0; i<ctQueries; i++) {
+    for( INDEX j=0; j<_adiDelayed.Count(); j++) {
+      DepthInfo &di = _adiDelayed[j];
+      if( di.di_iID==_aiVkQueryPointID[iCmd][i] && di.di_iMirrorLevel==0) {
+        di.di_bVisible = auiResults[i]>0;
+        break;
+      }
+    }
+  }
+
+  _actVkQueryPoints[iCmd] = 0;
+}
+
+// Drop pending results when the Vulkan driver is reinitialized (for example
+// after changing the display mode). A new query pool has not recorded them.
+extern void VulkanResetDelayedDepthQueries(void)
+{
+  for( uint32_t i=0; i<gl_VkMaxCmdBufferCount; i++) {
+    _actVkQueryPoints[i] = 0;
+  }
+}
+
+#endif // SE1_VULKAN

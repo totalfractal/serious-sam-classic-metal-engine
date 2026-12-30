@@ -907,6 +907,15 @@ void CRenderer::Render(void)
     CheckDelayedDepthPoints( re_pdpDrawPort, re_iIndex);
   }
 #endif // SE1_D3D
+
+#ifdef SE1_VULKAN
+  // The scene depth is final here. Record the occlusion tests now; their
+  // results are read when the command buffer's fence signals on a later frame.
+  if( !re_bRenderingShadows && re_iIndex==0 && _pGfx->gl_eCurrentAPI==GAT_VK) {
+    extern void VulkanRecordDelayedDepthQueries( const CDrawPort *pdp);
+    VulkanRecordDelayedDepthQueries( re_pdpDrawPort);
+  }
+#endif // SE1_VULKAN
   
   // end select-on-render functionality
   extern void EndSelectOnRender(void);

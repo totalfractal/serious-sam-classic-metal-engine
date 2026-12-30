@@ -30,6 +30,11 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include <Engine/Graphics/Vulkan/SvkMain.h>
 #include <Engine/Graphics/ViewPort.h>
 
+#ifdef SE1_VULKAN
+extern BOOL VulkanHasPendingDepthQueries(void);
+extern void VulkanCompleteDelayedDepthQueries(void);
+#endif // SE1_VULKAN
+
 #include <Engine/Templates/StaticStackArray.cpp>
 #include <Engine/Templates/DynamicContainer.cpp>
 #include <Engine/Templates/Stock_CTextureData.h>
@@ -1012,6 +1017,13 @@ void SvkMain::StartFrame()
   // wait when previous cmd with same index will be done
   r = vkWaitForFences(gl_VkDevice, 1, &gl_VkCmdFences[gl_VkCmdBufferCurrent], VK_TRUE, UINT64_MAX);
   VK_CHECKERROR(r);
+
+  // The previous frame that used this command buffer has just completed.
+  // Consume its occlusion query results before the pool is reset below.
+  if (VulkanHasPendingDepthQueries())
+  {
+    VulkanCompleteDelayedDepthQueries();
+  }
 
   // fences must be set to unsignaled state manually
   vkResetFences(gl_VkDevice, 1, &gl_VkCmdFences[gl_VkCmdBufferCurrent]);
