@@ -132,12 +132,20 @@ extern void ApplyGLSettings(BOOL bForce)
     return;
   }
 
+  // The bundled GLSettings.lst predates Apple GPUs; its "*" fallback uses
+  // the placeholder "unrecognized 3D accelerator".  Show the actual adapter
+  // name (for example "Apple M1 Pro") in the display-mode info instead.
+  CTString strDescription = pse->se_strDescription;
+  if (strDescription == "unrecognized 3D accelerator") {
+    strDescription = da.da_strRenderer;
+  }
+
   // report
   CPrintF(TRANSV("Matching: %s (%s)\n"),
             (const char *) pse->se_strRenderer,
-            (const char *) pse->se_strDescription);
+            (const char *) strDescription);
 
-  _strPreferencesDescription = pse->se_strDescription;
+  _strPreferencesDescription = strDescription;
 
   if (!bForce) {
     // if same as last
