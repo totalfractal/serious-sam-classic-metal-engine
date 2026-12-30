@@ -162,6 +162,10 @@ public:
   void WaitForGPU();
   void DrawTriangles(unsigned int indexCount, const unsigned int *indices);
 
+  // Read one pixel from the previous completed frame's depth buffer (used by
+  // the lens-flare visibility check). Returns FALSE if readback is unavailable.
+  BOOL GetDepthPixel(int iX, int iY, FLOAT &fDepth);
+
   // textures
   void SetTexture(unsigned int textureUnit, unsigned int textureId, const MtlSamplerFlags &flags);
   unsigned int CreateTexture();

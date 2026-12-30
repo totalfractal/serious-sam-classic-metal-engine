@@ -29,6 +29,10 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 // used for occlusion query
 #include <Engine/Graphics/Vulkan/SvkMain.h>
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+// used for reading the previous frame's depth buffer
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif // SE1_METAL
 
 
 
@@ -261,15 +265,22 @@ static void UpdateDepthPointsVisibility( const CDrawPort *pdp, const INDEX iMirr
 #ifdef SE1_METAL
   if (eAPI == GAT_MTL)
   {
-    // Native Metal prototype: occlusion queries are not implemented. Report
-    // all queried points as not visible; the engine already disables this
-    // path on Apple Silicon for non-GL renderers.
+    // This runs at the start of a frame, before the new frame's commands are
+    // committed. EndFrame waited for the GPU, so the shared depth texture
+    // still contains the previous frame's final depth.
+    _sfStats.StartTimer(CStatForm::STI_GFXAPI);
     for (INDEX idi = 0; idi < ctCount; idi++)
     {
       DepthInfo &di = pdi[idi];
       if (iMirrorLevel != di.di_iMirrorLevel || _iCheckIteration != di.di_iSwapLastRequest) continue;
-      di.di_bVisible = FALSE;
+      FLOAT fPointOoK;
+      if (_pGfx->gl_MtlMain->GetDepthPixel(di.di_pixI, di.di_pixJ, fPointOoK)) {
+        di.di_bVisible = (di.di_fOoK < fPointOoK);
+      } else {
+        di.di_bVisible = FALSE;
+      }
     }
+    _sfStats.StopTimer(CStatForm::STI_GFXAPI);
     return;
   }
 #endif // SE1_METAL

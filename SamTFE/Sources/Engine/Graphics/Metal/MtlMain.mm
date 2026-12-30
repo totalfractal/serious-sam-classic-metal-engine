@@ -346,6 +346,7 @@ struct MtlImpl
   id<MTLTexture> depthTexture;
   unsigned int depthWidth;
   unsigned int depthHeight;
+  bool depthValid;
   id<MTLTexture> whiteTexture;
   id<MTLSamplerState> whiteSampler;
   unsigned int whiteTextureId;
@@ -373,7 +374,8 @@ struct MtlImpl
   : device(nil), queue(nil), sdlView(NULL), window(NULL), layer(nil),
     fnVertex(nil), fnFragment(nil), fnFragmentAlpha(nil), fnClearVertex(nil), fnClearFragment(nil),
     fnDepthClearFragment(nil), clearColorPipeline(nil), clearDepthPipeline(nil),
-    depthTexture(nil), depthWidth(0), depthHeight(0), whiteTexture(nil), whiteSampler(nil),
+    depthTexture(nil), depthWidth(0), depthHeight(0), depthValid(false),
+    whiteTexture(nil), whiteSampler(nil),
     whiteTextureId(0), nextTextureId(1),
     drawable(nil), commandBuffer(nil), encoder(nil), inFrame(false),
     viewportX(0), viewportY(0), viewportW(0), viewportH(0),
@@ -1072,11 +1074,14 @@ void MtlMain::StartFrame()
       dd.height = (NSUInteger)h;
       dd.mipmapLevelCount = 1;
       dd.usage = MTLTextureUsageRenderTarget;
-      dd.storageMode = MTLStorageModePrivate;
+      // Shared on Apple Silicon: after EndFrame has waited for the GPU, the
+      // lens-flare visibility check reads a few pixels directly on the CPU.
+      dd.storageMode = MTLStorageModeShared;
       m->depthTexture = [m->device newTextureWithDescriptor:dd];
       if (m->depthTexture == nil) FatalError("Metal: failed to create a %dx%d depth texture", w, h);
       m->depthWidth = (unsigned int)w;
       m->depthHeight = (unsigned int)h;
+      m->depthValid = false;
     }
 
     id<CAMetalDrawable> dr = [m->layer nextDrawable];
@@ -1140,10 +1145,27 @@ void MtlMain::EndFrame()
     m->commandBuffer = nil;
     m->drawable = nil;
     m->inFrame = false;
+    m->depthValid = true;
 
     m->retiredBuffers.clear();
     m->texturesToDelete.clear();
   }
+}
+
+BOOL MtlMain::GetDepthPixel(int iX, int iY, FLOAT &fDepth)
+{
+  MtlImpl *m = pImpl;
+  if (m == NULL || m->depthTexture == nil || !m->depthValid) return FALSE;
+  if (iX < 0 || iY < 0) return FALSE;
+  if ((unsigned int)iX >= m->depthWidth || (unsigned int)iY >= m->depthHeight) return FALSE;
+
+  float f = 1.0f;
+  [m->depthTexture getBytes:&f
+                bytesPerRow:sizeof(float)
+                 fromRegion:MTLRegionMake2D((NSUInteger)iX, (NSUInteger)iY, 1, 1)
+                mipmapLevel:0];
+  fDepth = f;
+  return TRUE;
 }
 
 void MtlMain::WaitForGPU()
