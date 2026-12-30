@@ -507,6 +507,9 @@ CTString astrDisplayAPIRadioTexts[] = {
 #ifdef SE1_VULKAN // SE1_VULKAN
   RADIOTRANS("Vulkan"),
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  RADIOTRANS("Metal (prototype)"),
+#endif // SE1_METAL
 #ifdef SE1_D3D
   RADIOTRANS( "Direct3D"),
 #endif 
@@ -2068,31 +2071,50 @@ static void SizeToResolution(PIX pixSizeI, PIX pixSizeJ, PIX aspSizeI, PIX aspSi
 }
 
 
+// Ordered list of graphics APIs really available in this build.  The old code
+// assumed that the radio button index is equal to the GfxAPIType value; that
+// breaks once an optional API (Vulkan) is compiled out while Metal is present.
+static GfxAPIType _aeDisplayAPIOrder[4];
+static INDEX _ctDisplayAPIOrder = 0;
+static CTString _astrDisplayAPITexts[4];
+
+static void BuildDisplayAPIList(void)
+{
+  _ctDisplayAPIOrder = 0;
+  _aeDisplayAPIOrder[_ctDisplayAPIOrder] = GAT_OGL;
+  _astrDisplayAPITexts[_ctDisplayAPIOrder] = RADIOTRANS("OpenGL");
+  _ctDisplayAPIOrder++;
+#ifdef SE1_VULKAN
+  if (_pGfx->HasAPI(GAT_VK)) {
+    _aeDisplayAPIOrder[_ctDisplayAPIOrder] = GAT_VK;
+    _astrDisplayAPITexts[_ctDisplayAPIOrder] = RADIOTRANS("Vulkan");
+    _ctDisplayAPIOrder++;
+  }
+#endif
+#ifdef SE1_METAL
+  if (_pGfx->HasAPI(GAT_MTL)) {
+    _aeDisplayAPIOrder[_ctDisplayAPIOrder] = GAT_MTL;
+    _astrDisplayAPITexts[_ctDisplayAPIOrder] = RADIOTRANS("Metal (prototype)");
+    _ctDisplayAPIOrder++;
+  }
+#endif
+  mgDisplayAPITrigger.mg_astrTexts = _astrDisplayAPITexts;
+  mgDisplayAPITrigger.mg_ctTexts = _ctDisplayAPIOrder;
+}
+
 static INDEX APIToSwitch(enum GfxAPIType gat)
 {
-  switch(gat) {
-  case GAT_OGL: return 0;
-#ifdef SE1_D3D
-  case GAT_D3D: return 1;
-#endif // SE1_D3D
-#ifdef SE1_VULKAN
-  case GAT_VK: return GAT_VK;
-#endif // SE1_VULKAN
-  default: ASSERT(FALSE); return 0;
+  for (INDEX i = 0; i < _ctDisplayAPIOrder; i++) {
+    if (_aeDisplayAPIOrder[i] == gat) return i;
   }
+  ASSERT(FALSE);
+  return 0;
 }
 static enum GfxAPIType SwitchToAPI(INDEX i)
 {
-  switch(i) {
-  case 0: return GAT_OGL;
-#ifdef SE1_D3D
-  case 1: return GAT_D3D;
-#endif // SE1_D3D
-#ifdef SE1_VULKAN
-  case GAT_VK: return GAT_VK;
-#endif // SE1_VULKAN
-  default: ASSERT(FALSE); return GAT_OGL;
-  }
+  if (i >= 0 && i < _ctDisplayAPIOrder) return _aeDisplayAPIOrder[i];
+  ASSERT(FALSE);
+  return GAT_OGL;
 }
 
 static INDEX DepthToSwitch(enum DisplayDepth dd)
@@ -2178,12 +2200,8 @@ void ApplyVideoOptions(void)
   enum DisplayDepth dd = SwitchToDepth(mgBitsPerPixelTrigger.mg_iSelected);
   const INDEX iAdapter = mgDisplayAdaptersTrigger.mg_iSelected;
 
-#ifdef SE1_VULKAN
-  if( gat == GAT_VK ) { // sam_iGfxAPI need for SDL_CreateWindow
-    sam_iGfxAPI = 1;
-  } else {
-    sam_iGfxAPI = 0;
-  }
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
+  sam_iGfxAPI = (INDEX)gat;  // sam_iGfxAPI is needed for SDL_CreateWindow
 #endif
 
   // setup preferences
@@ -5223,12 +5241,10 @@ static void UpdateVideoOptionsButtons(INDEX iSelected)
   const BOOL bD3DEnabled = _pGfx->HasAPI(GAT_D3D);
   ASSERT( bOGLEnabled || bD3DEnabled); 
 #else //
-#ifdef SE1_VULKAN
-  const BOOL bVKEnabled = _pGfx->HasAPI(GAT_VK);
-  ASSERT(bOGLEnabled || bVKEnabled);
-#else // SE1_VULKAN 
   ASSERT( bOGLEnabled );
-#endif // SE1_VULKAN
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
+  BuildDisplayAPIList();
+#endif
 #endif // SE1_D3D
   CDisplayAdapter &da = _pGfx->gl_gaAPI[SwitchToAPI(mgDisplayAPITrigger.mg_iSelected)]
                                 .ga_adaAdapter[mgDisplayAdaptersTrigger.mg_iSelected];
@@ -5244,11 +5260,11 @@ static void UpdateVideoOptionsButtons(INDEX iSelected)
 #ifdef SE1_D3D
   mgDisplayAPITrigger.mg_bEnabled = bOGLEnabled && bD3DEnabled;
 #else
-#ifdef SE1_VULKAN
-  mgDisplayAPITrigger.mg_bEnabled = bOGLEnabled && bVKEnabled;
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
+  mgDisplayAPITrigger.mg_bEnabled = (_ctDisplayAPIOrder > 1);
 #else
   mgDisplayAPITrigger.mg_bEnabled = bOGLEnabled;
-#endif // SE1_VULKAN
+#endif
 #endif
   mgDisplayAdaptersTrigger.mg_bEnabled = _ctAdapters>1;
   mgVideoOptionsApply.mg_bEnabled = _bVideoOptionsChanged;
@@ -5332,6 +5348,9 @@ static void InitVideoOptionsButtons(void)
   mgRenderOnParentWindow.mg_iSelected = _pShell->GetINDEX("gfx_bRenderOnParentWindow");
 #endif
 
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
+  BuildDisplayAPIList();
+#endif
   mgDisplayAPITrigger.mg_iSelected = APIToSwitch((GfxAPIType)(INDEX)sam_iGfxAPI);
   mgDisplayAdaptersTrigger.mg_iSelected = sam_iDisplayAdapter;
   mgBitsPerPixelTrigger.mg_iSelected = DepthToSwitch((enum DisplayDepth)(INDEX)sam_iDisplayDepth);

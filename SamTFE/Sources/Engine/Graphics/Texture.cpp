@@ -23,6 +23,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include <Engine/Base/Console.h>
 #include <Engine/Math/Functions.h>
 #include <Engine/Graphics/GfxLibrary.h>
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 #include <Engine/Graphics/ImageInfo.h>
 #include <Engine/Graphics/TextureEffects.h>
 
@@ -95,6 +98,18 @@ extern void DetermineSupportedTextureFormats( GfxAPIType eAPI)
     TS.ts_tfL8      = VK_FORMAT_R8G8B8A8_UNORM;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (eAPI == GAT_MTL) {
+    // The Metal prototype expands every engine texture format to RGBA8.
+    TS.ts_tfRGBA8   = MTL_TEXFMT_RGBA8;
+    TS.ts_tfRGB8    = MTL_TEXFMT_RGBA8;
+    TS.ts_tfRGB5    = MTL_TEXFMT_RGBA8;
+    TS.ts_tfRGBA4   = MTL_TEXFMT_RGBA8;
+    TS.ts_tfRGB5A1  = MTL_TEXFMT_RGBA8;
+    TS.ts_tfLA8     = MTL_TEXFMT_RGBA8;
+    TS.ts_tfL8      = MTL_TEXFMT_RGBA8;
+  }
+#endif // SE1_METAL
 }
 
 

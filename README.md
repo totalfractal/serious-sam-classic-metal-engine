@@ -1,3 +1,8 @@
+> **Metal prototype branch.** This fork keeps upstream's `main` branch and adds
+> a native Metal renderer for Apple Silicon on the default `metal-prototype` branch.
+> See the [Metal macOS distribution](https://github.com/totalfractal/serious-sam-classic-metal-macos)
+> for the installer, patch, screenshots and current limitations.
+
 # Serious Sam Classic: Vulkan
 [![Build status](https://github.com/tx00100xt/SeriousSamClassic-VK/actions/workflows/cibuild.yml/badge.svg)](https://github.com/tx00100xt//SeriousSamClassic-VK/actions/)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)

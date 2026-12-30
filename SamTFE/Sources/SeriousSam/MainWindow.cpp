@@ -15,6 +15,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 
 #include "SeriousSam/StdH.h"
 #include "MainWindow.h"
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 #include "resource.h"
 
 // !!! FIXME : Make a clean abstraction, remove these #ifdefs.
@@ -23,7 +26,7 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #endif
 
 BOOL _bWindowChanging = FALSE;    // ignores window messages while this is set
-#ifdef SE1_VULKAN
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
 #ifdef PLATFORM_UNIX
 SDL_Window * _hwndMain = NULL;
 #else
@@ -198,6 +201,11 @@ void CloseMainWindow(void)
     #ifdef PLATFORM_WIN32
     DestroyWindow(_hwndMain);
     #else
+    #ifdef SE1_METAL
+    if (_pGfx != NULL && _pGfx->gl_MtlMain != NULL) {
+      _pGfx->gl_MtlMain->DestroyView();
+    }
+    #endif
     SDL_DestroyWindow((SDL_Window *) _hwndMain);
     #endif
     _hwndMain = NULL;
@@ -282,23 +290,21 @@ void OpenMainWindowNormal( PIX pixSizeI, PIX pixSizeJ)
 
 #else
   unsigned int _uFlags = SDL_WINDOW_OPENGL;
-  if (sam_bBorderLessActive) _uFlags |= SDL_WINDOW_BORDERLESS; 
+  if (sam_bBorderLessActive) _uFlags |= SDL_WINDOW_BORDERLESS;
   SDL_snprintf( achWindowTitle, sizeof (achWindowTitle), TRANSV("Serious Sam (Window %dx%d)"), pixSizeI, pixSizeJ);
 #ifdef SE1_VULKAN
-  if( sam_iGfxAPI == 1) {
+  if (sam_iGfxAPI == (INDEX)GAT_VK) {
     _uFlags = SDL_WINDOW_VULKAN;
-    if (sam_bBorderLessActive) _uFlags |= SDL_WINDOW_BORDERLESS; 
-    _hwndMain = SDL_CreateWindow((const char*) strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, _uFlags);
-    if( _hwndMain!=NULL) {
-      CPrintF("SDL: CreateWindow with flag (SDL_WINDOW_VULKAN) Done.\n");
-    }
-  } else {
-    _hwndMain = SDL_CreateWindow((const char*) strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, _uFlags);
+    CPrintF("SDL: CreateWindow with flag (SDL_WINDOW_VULKAN).\n");
   }
-#else
-_uFlags = SDL_WINDOW_OPENGL;
+#endif
+#ifdef SE1_METAL
+  if (sam_iGfxAPI == (INDEX)GAT_MTL) {
+    _uFlags = SDL_WINDOW_METAL;
+    CPrintF("SDL: CreateWindow with flag (SDL_WINDOW_METAL).\n");
+  }
+#endif
   _hwndMain = SDL_CreateWindow((const char*) strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, _uFlags);
-#endif // SE1_VULKAN
   if( _hwndMain==NULL) FatalError(TRANS("Cannot open main window!"));
   SE_UpdateWindowHandle( _hwndMain);
   _pixLastSizeI = pixSizeI;
@@ -335,18 +341,17 @@ void OpenMainWindowFullScreen( PIX pixSizeI, PIX pixSizeJ)
 
 #else
   SDL_snprintf( achWindowTitle, sizeof (achWindowTitle), TRANSV("Serious Sam (FullScreen %dx%d)"), pixSizeI, pixSizeJ);
+  unsigned int _uFlags = SDL_WINDOW_OPENGL;
 #ifdef SE1_VULKAN
-  if( sam_iGfxAPI == 1) {
-    _hwndMain = SDL_CreateWindow((const char*)strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, SDL_WINDOW_VULKAN | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
-    if( _hwndMain!=NULL) {
-      CPrintF("SDL: CreateWindow with flag (SDL_WINDOW_VULKAN) Done.\n");
-    }
-  } else {
-    _hwndMain = SDL_CreateWindow((const char*)strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
+  if (sam_iGfxAPI == (INDEX)GAT_VK) _uFlags = SDL_WINDOW_VULKAN;
+#endif
+#ifdef SE1_METAL
+  if (sam_iGfxAPI == (INDEX)GAT_MTL) _uFlags = SDL_WINDOW_METAL;
+#endif
+  _hwndMain = SDL_CreateWindow((const char*)strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, _uFlags | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
+  if( _hwndMain!=NULL) {
+    CPrintF("SDL: CreateWindow with flag (0x%x) Done.\n", _uFlags);
   }
-#else
-    _hwndMain = SDL_CreateWindow((const char*)strWindow1251ToUtf8(achWindowTitle), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pixSizeI, pixSizeJ, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
-#endif // SE1_VULKAN
   if( _hwndMain==NULL) FatalError(TRANS("Cannot open main window!"));
   SE_UpdateWindowHandle( _hwndMain);
   _pixLastSizeI = pixSizeI;

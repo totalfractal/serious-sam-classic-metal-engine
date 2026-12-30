@@ -363,6 +363,9 @@ void CGfxLibrary::Benchmark(CViewPort *pvp, CDrawPort *pdp)
 #ifdef SE1_VULKAN
   else if (_pGfx->gl_eCurrentAPI == GAT_VK) strAPI = "Vulkan";
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (_pGfx->gl_eCurrentAPI == GAT_MTL) strAPI = "Metal";
+#endif // SE1_METAL
 
   CPrintF("=====================================\n");
   CPrintF("%s performance testing ...\n", (const char *) strAPI);

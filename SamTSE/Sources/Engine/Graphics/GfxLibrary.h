@@ -43,6 +43,9 @@ extern CStaticStackArray<INDEX_T>     _aiCommonQuads;
 #ifdef SE1_VULKAN
 class SvkMain;
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+class MtlMain;
+#endif // SE1_METAL
 
 
 // WARNING: Changing these constants breaks inline asm on GNU systems!
@@ -76,6 +79,9 @@ enum GfxAPIType
   GAT_VK   =  1,     // Vulkan
   //GAT_RT   =  2,     // Vulkan ray tracing
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  GAT_MTL  =  2,     // native Metal (prototype)
+#endif // SE1_METAL
 
   GAT_CURRENT = 9,   // current API
 };
@@ -86,11 +92,14 @@ __forceinline bool GfxValidApi(GfxAPIType eAPI)
 #ifdef SE1_D3D
   return(eAPI==GAT_OGL || eAPI==GAT_D3D || eAPI==GAT_NONE);
 #else
+  bool bValid = (eAPI==GAT_OGL || eAPI==GAT_NONE);
 #ifdef SE1_VULKAN
-  return(eAPI==GAT_OGL || eAPI==GAT_VK || eAPI==GAT_NONE);
-#else
-  return(eAPI==GAT_OGL || eAPI==GAT_NONE);
+  bValid = bValid || (eAPI==GAT_VK);
 #endif
+#ifdef SE1_METAL
+  bValid = bValid || (eAPI==GAT_MTL);
+#endif
+  return bValid;
 #endif
 }
 
@@ -142,7 +151,7 @@ enum VtxType
 class ENGINE_API CGfxLibrary
 {
 public:
-  CGfxAPI gl_gaAPI[2];
+  CGfxAPI gl_gaAPI[3];  // indexed by GfxAPIType (OGL=0, VK=1, MTL=2)
   CViewPort *gl_pvpActive;   // active viewport
   //HINSTANCE  gl_hiDriver;    // DLL handle
   CDynamicLoader *gl_hiDriver;     // DLL handle
@@ -156,6 +165,9 @@ public:
 
 #ifdef SE1_VULKAN
   SvkMain *gl_SvkMain;
+#endif
+#ifdef SE1_METAL
+  MtlMain *gl_MtlMain;
 #endif
 
 #ifdef SE1_D3D
@@ -252,6 +264,17 @@ private:
   void SwapBuffers_Vulkan();
   void SetViewport_Vulkan(float leftUpperX, float leftUpperY, float width, float height, float minDepth, float maxDepth);
 
+#ifdef SE1_METAL
+  // Metal specific
+  BOOL InitDriver_Metal();
+  void EndDriver_Metal();
+  void Reset_Metal();
+  void InitContext_Metal();
+  BOOL SetCurrentViewport_Metal(CViewPort *pvp);
+  void SwapBuffers_Metal();
+  void SetViewport_Metal(float leftUpperX, float leftUpperY, float width, float height, float minDepth, float maxDepth);
+#endif // SE1_METAL
+
 public:
 
   // common
@@ -311,6 +334,9 @@ public:
     if (eAPI == GAT_VK) return (gl_gaAPI[1].ga_ctAdapters > 0);
     //if (eAPI == GAT_RT) return (gl_gaAPI[2].ga_ctAdapters > 0);
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+    if (eAPI == GAT_MTL) return (gl_gaAPI[2].ga_ctAdapters > 0);
+#endif // SE1_METAL
     return FALSE;
   };
 

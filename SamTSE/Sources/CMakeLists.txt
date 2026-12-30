@@ -12,6 +12,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(USE_SYSTEM_SDL2 "Use systems sdl2 development files" On)
 option(USE_SYSTEM_ZLIB "Use systems zlib development files" On)
 option(USE_SYSTEM_VULKAN "Use systems vulkan development files" On)
+option(SS_METAL_PROTOTYPE "Build the native Metal prototype renderer (macOS only)" Off)
+if(SS_METAL_PROTOTYPE)
+  if(NOT APPLE)
+    message(FATAL_ERROR "SS_METAL_PROTOTYPE is supported only on macOS")
+  endif()
+  enable_language(OBJCXX)
+  set(CMAKE_OBJCXX_STANDARD 14)
+  set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+  add_definitions(-DSE1_METAL=1)
+endif()
 option(USE_CCACHE "Set to ON to use ccache if present in the system" ${USE_CCACHE})
 option(USE_SYSTEM_INSTALL "Install to systems directories" Off)
 
@@ -1473,6 +1483,17 @@ set(ENGINE_SRCS
 )
 endif()
 
+if(SS_METAL_PROTOTYPE)
+  list(APPEND ENGINE_SRCS
+    Engine/Graphics/Metal/MtlMain.mm
+    Engine/Graphics/Gfx_Metal.mm
+  )
+  set_source_files_properties(
+    Engine/Graphics/Metal/MtlMain.mm
+    Engine/Graphics/Gfx_Metal.mm
+    PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+endif()
+
 set(ENGINELIB "Engine${MP}${DEBUGSUFFIX}")
 add_library(${ENGINELIB} SHARED
      ${ENGINE_SRCS}
@@ -1501,6 +1522,15 @@ if(MACOSX)
    target_link_libraries(${ENGINELIB} ${ZLIB_LIBRARIES})
    if(USE_SYSTEM_VULKAN)
      target_link_libraries(${ENGINELIB} Vulkan::Vulkan)
+   endif()
+   if(SS_METAL_PROTOTYPE)
+     find_library(METAL_FRAMEWORK Metal)
+     find_library(QUARTZCORE_FRAMEWORK QuartzCore)
+     find_library(FOUNDATION_FRAMEWORK Foundation)
+     if(NOT METAL_FRAMEWORK OR NOT QUARTZCORE_FRAMEWORK OR NOT FOUNDATION_FRAMEWORK)
+       message(FATAL_ERROR "Metal frameworks were not found")
+     endif()
+     target_link_libraries(${ENGINELIB} ${METAL_FRAMEWORK} ${QUARTZCORE_FRAMEWORK} ${FOUNDATION_FRAMEWORK})
    endif()
 endif()
 if(PANDORA)

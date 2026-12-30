@@ -732,8 +732,15 @@ void CRenderer::Render(void)
   if( !re_bRenderingShadows && re_iIndex==0) {
     // OpenGL allows us to check z-buffer from previous frame - cool deal!
     // Direct3D is, of course, totally different story. :(
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
+    bool bCheckDepthPoints = (_pGfx->gl_eCurrentAPI == GAT_OGL) || d3d_bAlternateDepthReads;
 #ifdef SE1_VULKAN
-    if( _pGfx->gl_eCurrentAPI==GAT_OGL || _pGfx->gl_eCurrentAPI == GAT_VK || d3d_bAlternateDepthReads) {
+    if (_pGfx->gl_eCurrentAPI == GAT_VK) bCheckDepthPoints = true;
+#endif
+#ifdef SE1_METAL
+    if (_pGfx->gl_eCurrentAPI == GAT_MTL) bCheckDepthPoints = true;
+#endif
+    if( bCheckDepthPoints ) {
 #else
     if( _pGfx->gl_eCurrentAPI==GAT_OGL || d3d_bAlternateDepthReads) {
 #endif // SE1_VULKAN

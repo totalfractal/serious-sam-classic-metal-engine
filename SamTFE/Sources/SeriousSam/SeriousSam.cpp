@@ -968,6 +968,9 @@ void PrintDisplayModeInfo(void)
 #ifdef SE1_VULKAN
   else if (_pGfx->gl_eCurrentAPI == GAT_VK) strRes += " (Vulkan)";
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (_pGfx->gl_eCurrentAPI == GAT_MTL) strRes += " (Metal)";
+#endif // SE1_METAL
 
 
   CTString strDescr;
@@ -1841,6 +1844,12 @@ BOOL TryToSetDisplayMode( enum GfxAPIType eGfxAPI, INDEX iAdapter, PIX pixSizeI,
       OpenMainWindowFullScreen(pixSizeI, pixSizeJ);
     }
   #endif // SE1_VULKAN
+  #ifdef SE1_METAL
+    if (eGfxAPI == GAT_MTL)
+    {
+      OpenMainWindowFullScreen(pixSizeI, pixSizeJ);
+    }
+  #endif // SE1_METAL
 
     bSuccess = _pGfx->SetDisplayMode( eGfxAPI, iAdapter, pixSizeI, pixSizeJ, eColorDepth);
     if( bSuccess && eGfxAPI==GAT_OGL) OpenMainWindowFullScreen( pixSizeI, pixSizeJ);
@@ -1851,6 +1860,9 @@ BOOL TryToSetDisplayMode( enum GfxAPIType eGfxAPI, INDEX iAdapter, PIX pixSizeI,
 #ifdef SE1_VULKAN
     if (eGfxAPI == GAT_VK) OpenMainWindowNormal(pixSizeI, pixSizeJ);
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+    if (eGfxAPI == GAT_MTL) OpenMainWindowNormal(pixSizeI, pixSizeJ);
+#endif // SE1_METAL
     bSuccess = _pGfx->ResetDisplayMode( eGfxAPI);
     if( bSuccess && eGfxAPI==GAT_OGL) OpenMainWindowNormal( pixSizeI, pixSizeJ);
 #ifdef SE1_D3D

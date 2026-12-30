@@ -17,7 +17,7 @@ extern BOOL _bWindowChanging;    // ignores window messages while this is set
 
 #ifdef PLATFORM_UNIX
 extern __attribute__ ((visibility("default"))) CTString strWindow1251ToUtf8(CTString from);
-#ifdef SE1_VULKAN
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
 extern SDL_Window * _hwndMain;
 #else
 extern HWND _hwndMain;

@@ -26,6 +26,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #ifdef SE1_VULKAN
 #include <Engine/Graphics/Vulkan/VulkanInclude.h>
 #endif
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 
 
 // !!! FIXME : rcg11052001 move this somewhere.
@@ -503,6 +506,11 @@ void CGfxLibrary::InitAPIs(void)
 
 
 #endif // SE1_VULKAN
+
+#ifdef SE1_METAL
+  CPrintF("GfxLibrary: Metal InitAPIs.\n");
+  Mtl_EnumerateAdapters();
+#endif // SE1_METAL
 
 }
 #endif

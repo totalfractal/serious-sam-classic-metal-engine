@@ -28,6 +28,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include <Engine/Graphics/Raster.h>
 #include <Engine/Graphics/GfxProfile.h>
 #include <Engine/Graphics/GfxLibrary.h>
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 #include <Engine/Graphics/ImageInfo.h>
 #include <Engine/Graphics/Color.h>
 #include <Engine/Graphics/Texture.h>
@@ -505,6 +508,12 @@ void CDrawPort::DrawPoint( PIX pixI, PIX pixJ, COLOR col, PIX pixRadius/*=1*/) c
     // TODO: Vulkan: draw point 2d
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    // native Metal prototype: points are not drawn (same as Vulkan)
+  }
+#endif // SE1_METAL
 }
 
 
@@ -555,6 +564,12 @@ void CDrawPort::DrawPoint3D( FLOAT3D v, COLOR col, FLOAT fRadius/*=1.0f*/) const
     // TODO: Vulkan: draw point 3d
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    // native Metal prototype: points are not drawn (same as Vulkan)
+  }
+#endif // SE1_METAL
 }
 
 
@@ -588,6 +603,21 @@ void CDrawPort::DrawLine( PIX pixI0, PIX pixJ0, PIX pixI1, PIX pixJ1, COLOR col,
     return;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  // native Metal prototype: only lines aligned with axes (same as Vulkan)
+  if (eAPI == GAT_MTL)
+  {
+    if (pixI0 == pixI1)
+    {
+      Fill(pixI0, pixJ0, 1, pixJ1 - pixJ0 + 1, col);
+    }
+    if (pixJ0 == pixJ1)
+    {
+      Fill(pixI0, pixJ0, pixI1 - pixI0 + 1, 1, col);
+    }
+    return;
+  }
+#endif // SE1_METAL
 
   ASSERT( GfxValidApi(eAPI) );
 
@@ -704,6 +734,12 @@ void CDrawPort::DrawLine3D( FLOAT3D v0, FLOAT3D v1, COLOR col) const
     // TODO: Vulkan: set primitive topology back to triangles*/
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    // native Metal prototype: 3D lines are not implemented (same as Vulkan)
+  }
+#endif // SE1_METAL
 }
 
 
@@ -739,6 +775,32 @@ void CDrawPort::DrawBorder( PIX pixI, PIX pixJ, PIX pixWidth, PIX pixHeight, COL
     return;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if ( eAPI == GAT_MTL )
+  {
+    // top
+    Fill(pixI, pixJ, 
+         pixWidth, 1,
+         col);
+
+    // bottom
+    Fill(pixI, pixJ + pixHeight - 1, 
+         pixWidth, 1, 
+         col);
+
+    // left
+    Fill(pixI, pixJ + 1, 
+         1, pixHeight - 2, 
+         col);
+
+    // right
+    Fill(pixI + pixWidth - 1, pixJ + 1, 
+         1, pixHeight - 2,
+         col); 
+
+    return;
+  }
+#endif // SE1_METAL
 
   ASSERT( GfxValidApi(eAPI) );
 
@@ -820,6 +882,14 @@ void CDrawPort::Fill( PIX pixI, PIX pixJ, PIX pixWidth, PIX pixHeight, COLOR col
     return;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  // native Metal prototype: draw only using polygons
+  if ( eAPI == GAT_MTL )
+  {
+    Fill(pixI, pixJ, pixWidth, pixHeight, col, col, col, col);
+    return;
+  }
+#endif // SE1_METAL
 
   // if color is tranlucent
   if( ((col&CT_AMASK)>>CT_ASHIFT) != CT_OPAQUE)
@@ -905,6 +975,9 @@ void CDrawPort::Fill( PIX pixI, PIX pixJ, PIX pixWidth, PIX pixHeight,
 #ifdef SE1_VULKAN
     || eAPI == GAT_VK
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+    || eAPI == GAT_MTL
+#endif // SE1_METAL
     ) {
     // thru OpenGL
     gfxResetArrays();
@@ -985,6 +1058,16 @@ void CDrawPort::Fill( COLOR col) const
     _pGfx->gl_SvkMain->ClearColor(rgba);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    UBYTE ubR, ubG, ubB;
+    ColorToRGB(col, ubR, ubG, ubB);
+    float rgba[] = { ubR / 255.0f, ubG / 255.0f, ubB / 255.0f, 1.0f };
+
+    _pGfx->gl_MtlMain->ClearColor(rgba);
+  }
+#endif // SE1_METAL
 }
 
 
@@ -1028,6 +1111,12 @@ void CDrawPort::FillZBuffer( PIX pixI, PIX pixJ, PIX pixWidth, PIX pixHeight, FL
     _pGfx->gl_SvkMain->ClearDepth(pixI, pixJ, pixWidth, pixHeight, zval);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    _pGfx->gl_MtlMain->ClearDepthRect(pixI, pixJ, pixWidth, pixHeight, zval);
+  }
+#endif // SE1_METAL
 }
 
 
@@ -1061,6 +1150,12 @@ void CDrawPort::FillZBuffer( FLOAT zval) const
     _pGfx->gl_SvkMain->ClearDepth(zval);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    _pGfx->gl_MtlMain->ClearDepth(zval);
+  }
+#endif // SE1_METAL
 }
 
 
@@ -1162,6 +1257,14 @@ void CDrawPort::GrabScreen( class CImageInfo &iiGrabbedImage, INDEX iGrabZBuffer
   #endif // !NDEBUG
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+  #ifndef NDEBUG
+    CPrintF("Screen grabbing is not implemented for Metal.\n");
+  #endif // !NDEBUG
+  }
+#endif // SE1_METAL
 }
 
 

@@ -22,6 +22,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include <Engine/Graphics/GfxLibrary.h>
 #include <Engine/Base/Statistics_Internal.h>
 
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 #ifdef SE1_VULKAN
 #include <Engine/Graphics/Vulkan/SvkMain.h>
 #include <Engine/Base/Translation.h>
@@ -308,6 +311,14 @@ void CViewPort::OpenCanvas(void)
   // is it required?
   // if (_pGfx->gl_eCurrentAPI == GAT_VK && vp_VkSwapchain != VK_NULL_HANDLE) SetAsRenderTarget_Vulkan(this);
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (_pGfx->gl_eCurrentAPI == GAT_MTL)
+  {
+    CPrintF("Metal: Create view...\n");
+    _pGfx->gl_MtlMain->CreateView((SDL_Window *)vp_hWnd);
+    CPrintF("Metal: === Ready to Render ===\n");
+  }
+#endif // SE1_METAL
 #endif
 }
 
@@ -328,6 +339,12 @@ void CViewPort::CloseCanvas( BOOL bRelease/*=FALSE*/)
     _pGfx->gl_SvkMain->DestroySwapchain();
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (_pGfx->gl_eCurrentAPI == GAT_MTL && bRelease)
+  {
+    _pGfx->gl_MtlMain->DestroyView();
+  }
+#endif // SE1_METAL
 
 
   // destroy window
@@ -408,6 +425,12 @@ void CViewPort::Resize(void)
     CPrintF("Vulkan: ReCreate Swapchain Done.\nVulkan: === Ready to Render ===\n");
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (_pGfx->gl_eCurrentAPI == GAT_MTL)
+  {
+    _pGfx->gl_MtlMain->ResizeView();
+  }
+#endif // SE1_METAL
 }
 
 

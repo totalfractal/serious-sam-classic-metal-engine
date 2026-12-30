@@ -1555,10 +1555,16 @@ void RSRenderGroup( ScenePolygon *pspoGroup, ULONG ulGroupFlags, ULONG ulTestedF
   ogl_iMaxBurstSize = Clamp( ogl_iMaxBurstSize, (INDEX)0, (INDEX)9999);
   d3d_iMaxBurstSize = Clamp( d3d_iMaxBurstSize, (INDEX)0, (INDEX)9999);
 
-#ifdef SE1_VULKAN
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
   const INDEX iMaxBurstSize = 
     (eAPI==GAT_OGL) ? ogl_iMaxBurstSize :
-    (eAPI==GAT_VK) ? 0 : d3d_iMaxBurstSize;
+#ifdef SE1_VULKAN
+    (eAPI==GAT_VK) ? 0 :
+#endif
+#ifdef SE1_METAL
+    (eAPI==GAT_MTL) ? 0 :
+#endif
+    d3d_iMaxBurstSize;
 #else
   const INDEX iMaxBurstSize = (eAPI == GAT_OGL) ? ogl_iMaxBurstSize : d3d_iMaxBurstSize;
 #endif // SE1_VULKAN
@@ -1855,11 +1861,16 @@ void RenderScene( CDrawPort *pDP, ScenePolygon *pspoFirst, CAnyProjection3D &prP
 #ifdef SE1_D3D
   if( eAPI!=GAT_OGL && eAPI!=GAT_D3D) return;
 #else
+  {
+    bool bKnownAPI = (eAPI == GAT_OGL);
 #ifdef SE1_VULKAN
-  if( eAPI!=GAT_OGL && eAPI!=GAT_VK) return;
-#else // SE1_VULKAN
-  if( eAPI!=GAT_OGL) return;
+    bKnownAPI = bKnownAPI || (eAPI == GAT_VK);
 #endif
+#ifdef SE1_METAL
+    bKnownAPI = bKnownAPI || (eAPI == GAT_MTL);
+#endif
+    if (!bKnownAPI) return;
+  }
 #endif
 
   // some cvars cannot be altered in multiplayer mode!

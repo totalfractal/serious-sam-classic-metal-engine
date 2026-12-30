@@ -17,6 +17,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include "Engine/StdH.h"
 
 #include <Engine/Graphics/GfxLibrary.h>
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 
 #include <Engine/Base/Translation.h>
 #include <Engine/Base/ErrorReporting.h>
@@ -334,6 +337,9 @@ static INDEX sys_bHasCVAs = 0;
 static INDEX sys_bUsingOpenGL = 0;
 static INDEX sys_bUsingDirect3D = 0;
 static INDEX sys_bUsingVulkan = 0;
+#ifdef SE1_METAL
+static INDEX sys_bUsingMetal = 0;
+#endif
 
 /*
  * Low level hook flags
@@ -534,15 +540,26 @@ static void GAPInfo(void)
   ASSERT( GfxValidApi(eAPI) );
 
   // in case of driver hasn't been initialized yet
-  if( (_pGfx->go_hglRC==NULL
+  BOOL bDriverNotInitialized = FALSE;
+  if (eAPI == GAT_OGL) {
+    bDriverNotInitialized = (_pGfx->go_hglRC == NULL);
 #ifdef SE1_D3D
-    && _pGfx->gl_pd3dDevice==NULL
-#endif // SE1_D3D
+  } else if (eAPI == GAT_D3D) {
+    bDriverNotInitialized = (_pGfx->gl_pd3dDevice == NULL);
+#endif
 #ifdef SE1_VULKAN
-    && _pGfx->gl_SvkMain->gl_VkInstance==VK_NULL_HANDLE
-#endif // SE1_VULKAN
-
-    ) || eAPI==GAT_NONE) {
+  } else if (eAPI == GAT_VK) {
+    bDriverNotInitialized = (_pGfx->gl_SvkMain == NULL
+      || _pGfx->gl_SvkMain->gl_VkInstance == VK_NULL_HANDLE);
+#endif
+#ifdef SE1_METAL
+  } else if (eAPI == GAT_MTL) {
+    bDriverNotInitialized = (_pGfx->gl_MtlMain == NULL);
+#endif
+  } else {
+    bDriverNotInitialized = TRUE;
+  }
+  if (bDriverNotInitialized || eAPI==GAT_NONE) {
     // be brief, be quick
     CPrintF( TRANS("Display driver hasn't been initialized.\n\n"));
     return;
@@ -557,6 +574,9 @@ static void GAPInfo(void)
 #ifdef SE1_VULKAN
   else if (eAPI == GAT_VK) CPrintF("Vulkan\n");
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL) CPrintF("Metal\n");
+#endif // SE1_METAL
   
   // and number of adapters
   CPrintF( "- Adapters found: %d\n", _pGfx->gl_gaAPI[eAPI].ga_ctAdapters);
@@ -783,6 +803,12 @@ static void GAPInfo(void)
     CPrintF("Using Vulkan API.\n");
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (eAPI == GAT_MTL)
+  {
+    CPrintF("Using native Metal API (prototype).\n");
+  }
+#endif // SE1_METAL
 }
 
 
@@ -801,6 +827,9 @@ extern void UpdateGfxSysCVars(void)
   sys_bHasCVAs = 1;
   sys_bUsingOpenGL = 0;
   sys_bUsingVulkan = 0;
+#ifdef SE1_METAL
+  sys_bUsingMetal = 0;
+#endif
   sys_bUsingDirect3D = 0;
   if( _pGfx->gl_iMaxTextureAnisotropy>1) sys_bHasTextureAnisotropy = 1;
   if( _pGfx->gl_fMaxTextureLODBias>0) sys_bHasTextureLODBias = 1;
@@ -825,6 +854,9 @@ extern void UpdateGfxSysCVars(void)
 #ifdef SE1_VULKAN
   if (_pGfx->gl_eCurrentAPI == GAT_VK) sys_bUsingVulkan = 1;
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (_pGfx->gl_eCurrentAPI == GAT_MTL) sys_bUsingMetal = 1;
+#endif // SE1_METAL
 }
 
    
@@ -1119,6 +1151,9 @@ CGfxLibrary::CGfxLibrary(void)
 #ifdef SE1_VULKAN
   gl_SvkMain = nullptr;
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  gl_MtlMain = nullptr;
+#endif // SE1_METAL
 
   // reset profiling counters
   gl_ctWorldTriangles    = 0;
@@ -1389,6 +1424,9 @@ void CGfxLibrary::Init(void)
   _pShell->DeclareSymbol( "INDEX sys_bUsingOpenGL;",  (void *) &sys_bUsingOpenGL);
   _pShell->DeclareSymbol( "INDEX sys_bUsingDirect3D;", (void *) &sys_bUsingDirect3D);
   _pShell->DeclareSymbol( "INDEX sys_bUsingVulkan;", (void *) &sys_bUsingVulkan);
+#ifdef SE1_METAL
+  _pShell->DeclareSymbol( "INDEX sys_bUsingMetal;", (void *) &sys_bUsingMetal);
+#endif
 
   // initialize gfx APIs support
   InitAPIs();
@@ -1560,6 +1598,20 @@ BOOL CGfxLibrary::StartDisplayMode( enum GfxAPIType eAPI, INDEX iAdapter, PIX pi
   }
 #endif // SE1_VULKAN
 
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    bSuccess = InitDriver_Metal();
+    if (!bSuccess) {
+      CPrintF("Metal error: Init Driver Metal Error!\n");
+      return FALSE;
+    } else {
+      CPrintF("Metal: Init Driver Metal Done...\n");
+    }
+    gl_eCurrentAPI = GAT_MTL;
+  }
+#endif // SE1_METAL
+
   // no driver
   else
   {
@@ -1615,6 +1667,13 @@ void CGfxLibrary::StopDisplayMode(void)
     MonitorsOn();
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (gl_eCurrentAPI == GAT_MTL)
+  { // Metal
+    EndDriver_Metal();
+    MonitorsOn();
+  }
+#endif // SE1_METAL
   else
   { // none
     ASSERT( gl_eCurrentAPI==GAT_NONE);
@@ -1656,6 +1715,11 @@ BOOL CGfxLibrary::SetCurrentViewport(CViewPort *pvp)
     return SetCurrentViewport_Vulkan(pvp);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (gl_eCurrentAPI == GAT_MTL) {
+    return SetCurrentViewport_Metal(pvp);
+  }
+#endif // SE1_METAL
   if( gl_eCurrentAPI==GAT_NONE) return TRUE;
   ASSERTALWAYS( "SetCurrenViewport: Wrong API!");
   return FALSE;
@@ -1666,15 +1730,7 @@ BOOL CGfxLibrary::SetCurrentViewport(CViewPort *pvp)
 BOOL CGfxLibrary::LockDrawPort( CDrawPort *pdpToLock)
 {
   // check API
-#ifdef SE1_D3D
-  ASSERT( gl_eCurrentAPI==GAT_OGL || gl_eCurrentAPI==GAT_D3D || gl_eCurrentAPI==GAT_NONE);
-#else // SE1_D3D
-#ifdef SE1_VULKAN
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_VK || gl_eCurrentAPI == GAT_NONE);
-#else
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_NONE);
-#endif // SE1_VULKAN
-#endif // SE1_D3D
+  ASSERT(GfxValidApi(gl_eCurrentAPI));
 
   // don't allow locking if drawport is too small
   if( pdpToLock->dp_Width<1 || pdpToLock->dp_Height<1) return FALSE;
@@ -1726,6 +1782,17 @@ BOOL CGfxLibrary::LockDrawPort( CDrawPort *pdpToLock)
     SetViewport_Vulkan(pixMinSI, pixMinSJ, pixMaxSI - pixMinSI + 1, pixMaxSJ - pixMinSJ + 1, 0, 1);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (gl_eCurrentAPI == GAT_MTL)
+  {
+    const PIX pixMinSI = pdpToLock->dp_ScissorMinI;
+    const PIX pixMaxSI = pdpToLock->dp_ScissorMaxI;
+    const PIX pixMinSJ = pdpToLock->dp_ScissorMinJ;
+    const PIX pixMaxSJ = pdpToLock->dp_ScissorMaxJ;
+
+    SetViewport_Metal(pixMinSI, pixMinSJ, pixMaxSI - pixMinSI + 1, pixMaxSJ - pixMinSJ + 1, 0, 1);
+  }
+#endif // SE1_METAL
 
   // mark and set default projection
   GFX_ulLastDrawPortID = ulThisDrawPortID;
@@ -1739,15 +1806,7 @@ BOOL CGfxLibrary::LockDrawPort( CDrawPort *pdpToLock)
 void CGfxLibrary::UnlockDrawPort( CDrawPort *pdpToUnlock)
 {
   // check API
-#ifdef SE1_D3D
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_D3D || gl_eCurrentAPI == GAT_NONE);
-#else // SE1_D3D
-#ifdef SE1_VULKAN
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_VK || gl_eCurrentAPI == GAT_NONE);
-#else
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_NONE);
-#endif // SE1_VULKAN
-#endif // SE1_D3D
+ASSERT(GfxValidApi(gl_eCurrentAPI));
   // eventually signalize that scene rendering has ended
 }
 
@@ -1779,12 +1838,16 @@ void CGfxLibrary::CreateWindowCanvas(void *hWnd, CViewPort **ppvpNew, CDrawPort 
 
   width = CLAMP(width, (int32_t)capabilities.minImageExtent.width, (int32_t)capabilities.maxImageExtent.width);
   height = CLAMP(height, (int32_t)capabilities.minImageExtent.height, (int32_t)capabilities.maxImageExtent.height);
-  } else { // opengl
+  } else
  #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if ( gl_eCurrentAPI == GAT_MTL ) { // metal
+    SDL_Metal_GetDrawableSize((SDL_Window *)hWnd, &width, &height);
+  } else
+#endif // SE1_METAL
+  { // opengl
     SDL_GL_GetDrawableSize((SDL_Window *) hWnd, &width, &height);
- #ifdef SE1_VULKAN
   }
- #endif // SE1_VULKAN
   const PIX pixWidth  = (PIX) width; 
   const PIX pixHeight = (PIX) height;
 #endif
@@ -1979,15 +2042,7 @@ static BOOL GenerateGammaTable(void);
 void CGfxLibrary::SwapBuffers(CViewPort *pvp)
 {
   // check API
-#ifdef SE1_D3D
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_D3D || gl_eCurrentAPI == GAT_NONE);
-#else // SE1_D3D
-#ifdef SE1_VULKAN
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_VK || gl_eCurrentAPI == GAT_NONE);
-#else
-  ASSERT(gl_eCurrentAPI == GAT_OGL || gl_eCurrentAPI == GAT_NONE);
-#endif // SE1_VULKAN
-#endif // SE1_D3D
+ASSERT(GfxValidApi(gl_eCurrentAPI));
 
   // safety check
   ASSERT( gl_pvpActive!=NULL);
@@ -2111,6 +2166,19 @@ void CGfxLibrary::SwapBuffers(CViewPort *pvp)
     //if (vk_iFinish == 3) gfxFinish();
   }
 #endif // SE1_VK
+
+  // Metal
+#ifdef SE1_METAL
+  else if (gl_eCurrentAPI == GAT_MTL)
+  {
+    if (GFX_bRenderingScene)
+    {
+      gl_MtlMain->EndFrame();
+    }
+
+    SwapBuffers_Metal();
+  }
+#endif // SE1_METAL
 
 
   // update tessellation level
@@ -2258,6 +2326,12 @@ BOOL CGfxLibrary::LockRaster( CRaster *praToLock)
       //CPrintF("Vulkan: Lock Raster.\n"); // for test
     }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+    if (gl_eCurrentAPI == GAT_MTL && !GFX_bRenderingScene)
+    {
+      gl_MtlMain->StartFrame();
+    }
+#endif // SE1_METAL
 
     GFX_bRenderingScene = TRUE;
   } // done

@@ -257,6 +257,22 @@ static void UpdateDepthPointsVisibility( const CDrawPort *pdp, const INDEX iMirr
     return;
   }
 #endif // SE1_VULKAN
+
+#ifdef SE1_METAL
+  if (eAPI == GAT_MTL)
+  {
+    // Native Metal prototype: occlusion queries are not implemented. Report
+    // all queried points as not visible; the engine already disables this
+    // path on Apple Silicon for non-GL renderers.
+    for (INDEX idi = 0; idi < ctCount; idi++)
+    {
+      DepthInfo &di = pdi[idi];
+      if (iMirrorLevel != di.di_iMirrorLevel || _iCheckIteration != di.di_iSwapLastRequest) continue;
+      di.di_bVisible = FALSE;
+    }
+    return;
+  }
+#endif // SE1_METAL
 }
 
 

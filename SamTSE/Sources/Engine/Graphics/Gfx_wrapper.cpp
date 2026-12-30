@@ -25,6 +25,9 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #ifdef SE1_VULKAN
 #include <Engine/Graphics/Vulkan/SvkMain.h>
 #endif
+#ifdef SE1_METAL
+#include <Engine/Graphics/Metal/MtlMain.h>
+#endif
 
 //#include <d3dx8math.h>
 //#pragma comment(lib, "d3dx8.lib")
@@ -217,6 +220,13 @@ extern SvkSamplerFlags MimicTexParams_Vulkan(CTexParams &tpLocal);
 extern void UploadTexture_Vulkan(uint32_t *iTexture, ULONG *pulTexture,
   PIX pixSizeU, PIX pixSizeV, VkFormat eInternalFormat, BOOL bUseSubImage);
 #endif
+#ifdef SE1_METAL
+static uint32_t *_mtlCurrentTextureId = nullptr;
+extern MtlSamplerFlags UnpackFilter_Metal(INDEX iFilter);
+extern MtlSamplerFlags MimicTexParams_Metal(CTexParams &tpLocal);
+extern void UploadTexture_Metal(uint32_t *iTexture, ULONG *pulTexture,
+  PIX pixSizeU, PIX pixSizeV, ULONG ulInternalFormat, BOOL bUseSubImage);
+#endif
 
 // update texture LOD bias
 __extern FLOAT _fCurrentLODBias = 0;  // LOD bias adjuster
@@ -235,6 +245,14 @@ __extern void UpdateLODBias( const FLOAT fLODBias)
     return;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  if (eAPI == GAT_MTL)
+  {
+    // Metal prototype: no LOD bias
+    _fCurrentLODBias = 0.0f;
+    return;
+  }
+#endif // SE1_METAL
 
   // only if supported and needed
   if( _fCurrentLODBias==fLODBias && _pGfx->gl_fMaxTextureLODBias==0) return;
@@ -422,6 +440,14 @@ __extern void gfxSetTexture( ULONG &ulTexObject, CTexParams &tpLocal)
     _pGfx->gl_SvkMain->SetTexture(GFX_iActiveTexUnit, ulTexObject, samplerFlags);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    MtlSamplerFlags samplerFlags = MimicTexParams_Metal(tpLocal);
+    _mtlCurrentTextureId = (uint32_t*)&ulTexObject;
+    _pGfx->gl_MtlMain->SetTexture(GFX_iActiveTexUnit, ulTexObject, samplerFlags);
+  }
+#endif // SE1_METAL
 
   // done
   _pfGfxProfile.StopTimer(CGfxProfile::PTI_SETCURRENTTEXTURE);
@@ -471,6 +497,13 @@ __extern void gfxUploadTexture( ULONG *pulTexture, PIX pixWidth, PIX pixHeight, 
     }*/
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    ASSERT(_mtlCurrentTextureId != nullptr);
+    UploadTexture_Metal(_mtlCurrentTextureId, pulTexture, pixWidth, pixHeight, ulFormat, bNoDiscard != 0);
+  }
+#endif // SE1_METAL
   _sfStats.StopTimer(CStatForm::STI_GFXAPI);
 }
 
@@ -531,6 +564,12 @@ __extern SLONG gfxGetTextureSize( ULONG ulTexObject, BOOL bHasMipmaps/*=TRUE*/)
     slMipSize = _pGfx->gl_SvkMain->GetTexturePixCount(ulTexObject) * gfxGetTexturePixRatio(ulTexObject);
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL)
+  {
+    slMipSize = _pGfx->gl_MtlMain->GetTexturePixCount(ulTexObject) * gfxGetTexturePixRatio(ulTexObject);
+  }
+#endif // SE1_METAL
 
   // eventually count in all the mipmaps (takes extra 33% of texture size)
   extern INDEX gap_bAllowSingleMipmap;
@@ -559,6 +598,9 @@ __extern INDEX gfxGetTexturePixRatio( ULONG ulTextureObject)
     return 4;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL) return 4;
+#endif // SE1_METAL
   else return 0;
 }
 
@@ -580,6 +622,9 @@ __extern INDEX gfxGetFormatPixRatio( ULONG ulTextureFormat)
     return 4;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (eAPI == GAT_MTL) return 4;
+#endif // SE1_METAL
   else return 0;
 }
 
@@ -706,9 +751,9 @@ __extern void gfxFlushElements(void)
 // set truform parameters
 __extern void gfxSetTruform( INDEX iLevel, BOOL bLinearNormals)
 {
-#ifdef SE1_VULKAN
+#if defined(SE1_VULKAN) || defined(SE1_METAL)
   return;
-#endif // SE1_VULKAN
+#endif
 
 
   // skip if Truform isn't supported
@@ -763,6 +808,7 @@ extern ULONG gfxGetColorMask(void)
 #include "Gfx_wrapper_OpenGL.cpp"
 #include "Gfx_wrapper_Direct3D.cpp"
 #include "Gfx_wrapper_Vulkan.cpp"
+#include "Gfx_wrapper_Metal.cpp"
 
 
 
@@ -946,6 +992,57 @@ __extern void GFX_SetFunctionPointers( INDEX iAPI)
     gfxSetColorMask         = &svk_SetColorMask;
   }
 #endif // SE1_VULKAN
+#ifdef SE1_METAL
+  else if (iAPI == (INDEX)GAT_MTL)
+  {
+    gfxEnableDepthWrite     = &mtl_EnableDepthWrite;
+    gfxEnableDepthBias      = &mtl_EnableDepthBias;
+    gfxEnableDepthTest      = &mtl_EnableDepthTest;
+    gfxEnableAlphaTest      = &mtl_EnableAlphaTest;
+    gfxEnableBlend          = &mtl_EnableBlend;
+    gfxEnableDither         = &mtl_EnableDither;
+    gfxEnableTexture        = &mtl_EnableTexture;
+    gfxEnableClipping       = &mtl_EnableClipping;
+    gfxEnableClipPlane      = &mtl_EnableClipPlane;
+    gfxEnableTruform        = &mtl_EnableTruform;
+    gfxDisableDepthWrite    = &mtl_DisableDepthWrite;
+    gfxDisableDepthBias     = &mtl_DisableDepthBias;
+    gfxDisableDepthTest     = &mtl_DisableDepthTest;
+    gfxDisableAlphaTest     = &mtl_DisableAlphaTest;
+    gfxDisableBlend         = &mtl_DisableBlend;
+    gfxDisableDither        = &mtl_DisableDither;
+    gfxDisableTexture       = &mtl_DisableTexture;
+    gfxDisableClipping      = &mtl_DisableClipping;
+    gfxDisableClipPlane     = &mtl_DisableClipPlane;
+    gfxDisableTruform       = &mtl_DisableTruform;
+    gfxBlendFunc            = &mtl_BlendFunc;
+    gfxDepthFunc            = &mtl_DepthFunc;
+    gfxDepthRange           = &mtl_DepthRange;
+    gfxCullFace             = &mtl_CullFace;
+    gfxFrontFace            = &mtl_FrontFace;
+    gfxClipPlane            = &mtl_ClipPlane;
+    gfxSetOrtho             = &mtl_SetOrtho;
+    gfxSetFrustum           = &mtl_SetFrustum;
+    gfxSetTextureMatrix     = &mtl_SetTextureMatrix;
+    gfxSetViewMatrix        = &mtl_SetViewMatrix;
+    gfxPolygonMode          = &mtl_PolygonMode;
+    gfxSetTextureWrapping   = &mtl_SetTextureWrapping;
+    gfxSetTextureModulation = &mtl_SetTextureModulation;
+    gfxGenerateTexture      = &mtl_GenerateTexture;
+    gfxDeleteTexture        = &mtl_DeleteTexture;
+    gfxSetVertexArray       = &mtl_SetVertexArray;
+    gfxSetNormalArray       = &mtl_SetNormalArray;
+    gfxSetTexCoordArray     = &mtl_SetTexCoordArray;
+    gfxSetColorArray        = &mtl_SetColorArray;
+    gfxDrawElements         = &mtl_DrawElements;
+    gfxSetConstantColor     = &mtl_SetConstantColor;
+    gfxEnableColorArray     = &mtl_EnableColorArray;
+    gfxDisableColorArray    = &mtl_DisableColorArray;
+    gfxFinish               = &mtl_Finish;
+    gfxLockArrays           = &mtl_LockArrays;
+    gfxSetColorMask         = &mtl_SetColorMask;
+  }
+#endif // SE1_METAL
   // NONE!
   else
   {
