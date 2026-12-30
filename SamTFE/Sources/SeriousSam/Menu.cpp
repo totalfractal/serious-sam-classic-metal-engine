@@ -2082,19 +2082,19 @@ static void BuildDisplayAPIList(void)
 {
   _ctDisplayAPIOrder = 0;
   _aeDisplayAPIOrder[_ctDisplayAPIOrder] = GAT_OGL;
-  _astrDisplayAPITexts[_ctDisplayAPIOrder] = RADIOTRANS("OpenGL");
+  _astrDisplayAPITexts[_ctDisplayAPIOrder] = TranslateConst(RADIOTRANS("OpenGL"), 4);
   _ctDisplayAPIOrder++;
 #ifdef SE1_VULKAN
   if (_pGfx->HasAPI(GAT_VK)) {
     _aeDisplayAPIOrder[_ctDisplayAPIOrder] = GAT_VK;
-    _astrDisplayAPITexts[_ctDisplayAPIOrder] = RADIOTRANS("Vulkan");
+    _astrDisplayAPITexts[_ctDisplayAPIOrder] = TranslateConst(RADIOTRANS("Vulkan"), 4);
     _ctDisplayAPIOrder++;
   }
 #endif
 #ifdef SE1_METAL
   if (_pGfx->HasAPI(GAT_MTL)) {
     _aeDisplayAPIOrder[_ctDisplayAPIOrder] = GAT_MTL;
-    _astrDisplayAPITexts[_ctDisplayAPIOrder] = RADIOTRANS("Metal (prototype)");
+    _astrDisplayAPITexts[_ctDisplayAPIOrder] = TranslateConst(RADIOTRANS("Metal (prototype)"), 4);
     _ctDisplayAPIOrder++;
   }
 #endif
