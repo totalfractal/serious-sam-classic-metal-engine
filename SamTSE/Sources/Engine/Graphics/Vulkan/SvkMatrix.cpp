@@ -49,7 +49,6 @@ void Svk_MatFrustum(float *result, float fLeft, float fRight, float fBottom, flo
 {
   const float fRpL = fRight + fLeft;  const float fRmL = fRight - fLeft;  const float fFpN = fFar + fNear;
   const float fTpB = fTop + fBottom;  const float fTmB = fTop - fBottom;  const float fFmN = fFar - fNear;
-  const float f2Fm2N = 2.0f * fFar - 2.0f * fNear;
 
   result[0 * 4 + 0] = 2.0f * fNear / fRmL;
   result[0 * 4 + 1] = 0.0f;
@@ -63,12 +62,15 @@ void Svk_MatFrustum(float *result, float fLeft, float fRight, float fBottom, flo
 
   result[2 * 4 + 0] = fRpL / fRmL;
   result[2 * 4 + 1] = -fTpB / fTmB; // fTpB / fTmB;
-  result[2 * 4 + 2] = -(2 * fFar - fNear) / f2Fm2N; // -fFar / fFmN;
+  // Vulkan clip-space depth is [0,1]. Map view-space depth to the same
+  // window-depth value that OpenGL's glFrustum + glDepthRange(0,1) produces:
+  // z = fFar/(fFar-fNear) - fFar*fNear/((fFar-fNear)*distance).
+  result[2 * 4 + 2] = -fFar / fFmN;
   result[2 * 4 + 3] = -1.0f;
 
   result[3 * 4 + 0] = 0.0f;
   result[3 * 4 + 1] = 0.0f;
-  result[3 * 4 + 2] = -fFar * fNear / f2Fm2N; // -fFar * fNear / fFmN;
+  result[3 * 4 + 2] = -fFar * fNear / fFmN;
   result[3 * 4 + 3] = 0.0f;
 }
 
@@ -76,7 +78,6 @@ void Svk_MatOrtho(float *result, float fLeft, float fRight, float fBottom, float
 {
   const float fRpL = fRight + fLeft;  const float fRmL = fRight - fLeft;  const float fFpN = fFar + fNear;
   const float fTpB = fTop + fBottom;  const float fTmB = fTop - fBottom;  const float fFmN = fFar - fNear;
-  const float f2Fm2N = 2 * fFar - 2 * fNear;
 
   result[0 * 4 + 0] = 2.0f / fRmL;
   result[0 * 4 + 1] = 0.0f;
@@ -90,12 +91,14 @@ void Svk_MatOrtho(float *result, float fLeft, float fRight, float fBottom, float
 
   result[2 * 4 + 0] = 0.0f;
   result[2 * 4 + 1] = 0.0f;
-  result[2 * 4 + 2] = -1.0f / f2Fm2N; // -1.0f / fFmN;
+  // Same [0,1] depth convention as Svk_MatFrustum; matches glOrtho +
+  // glDepthRange(0,1) for both the normal and SetOrtho's (0,-1) range.
+  result[2 * 4 + 2] = -1.0f / fFmN;
   result[2 * 4 + 3] = 0.0f;
 
   result[3 * 4 + 0] = -fRpL / fRmL;
   result[3 * 4 + 1] = fTpB / fTmB; // -fTpB / fTmB;
-  result[3 * 4 + 2] = (fFar - 2.0f * fNear) / f2Fm2N;// -fNear / fFmN; 
+  result[3 * 4 + 2] = -fNear / fFmN;
   result[3 * 4 + 3] = 1.0f;
 }
 
