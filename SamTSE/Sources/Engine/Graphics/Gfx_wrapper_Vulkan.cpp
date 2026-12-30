@@ -519,6 +519,7 @@ static void svk_SetColorArray(GFXColor* pcol)
     //#######
 	verts[i].SetColorRGBA(pcol[i].ub.r / 255.0f, pcol[i].ub.g / 255.0f, pcol[i].ub.b / 255.0f, pcol[i].ub.a / 255.0f);
   }
+  GFX_bColorArray = TRUE;
 
   _sfStats.StopTimer(CStatForm::STI_GFXAPI);
 }
@@ -543,13 +544,17 @@ static void svk_SetTexCoordArray(GFXTexCoord* ptex, BOOL b4/*=FALSE*/)
   INDEX ctVtx = verts.Count();
   ASSERT(ctVtx > 0);
 
-  const int inc = b4 ? 2 : 1;
-
-  for (INDEX i = 0; i < ctVtx; i += inc)
-  {
-    // set for current texture unit
-    //#######
-	verts[i].SetTexCoord(GFX_iActiveTexUnit, ptex[i].uv.u, ptex[i].uv.v);
+  if (b4) {
+    // The engine passes an array of GFXTexCoord4 values in this case; the
+    // pointer type is only the historical wrapper signature.
+    const GFXTexCoord4 *ptex4 = (const GFXTexCoord4 *)ptex;
+    for (INDEX i = 0; i < ctVtx; i++) {
+      verts[i].SetTexCoord4(GFX_iActiveTexUnit, ptex4[i].s, ptex4[i].t, ptex4[i].r, ptex4[i].q);
+    }
+  } else {
+    for (INDEX i = 0; i < ctVtx; i++) {
+      verts[i].SetTexCoord(GFX_iActiveTexUnit, ptex[i].uv.u, ptex[i].uv.v);
+    }
   }
 
   _sfStats.StopTimer(CStatForm::STI_GFXAPI);
@@ -616,9 +621,8 @@ static void svk_EnableColorArray(void)
 
 static void svk_DisableColorArray(void)
 {
-  // always enabled
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_VK);
-  GFX_bColorArray = TRUE;
+  GFX_bColorArray = FALSE;
 }
 
 static void svk_LockArrays(void)
@@ -655,7 +659,7 @@ static void svk_DisableClipping(void)
 static void svk_EnableClipPlane(void)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_VK);
-  GFX_bClipPlane = FALSE;
+  GFX_bClipPlane = TRUE;
 }
 
 static void svk_DisableClipPlane(void)
@@ -668,6 +672,8 @@ static void svk_DisableClipPlane(void)
 static void svk_ClipPlane(const DOUBLE *pdViewPlane)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_VK);
+  ASSERT(pdViewPlane != NULL);
+  for (INDEX i = 0; i < 4; i++) _pGfx->gl_SvkMain->gl_VkClipPlane[i] = pdViewPlane[i];
 }
 
 // used only on some old gpus
@@ -687,11 +693,26 @@ static void svk_DisableTruform(void)
 static void svk_SetTextureMatrix(const FLOAT* pfMatrix/*=NULL*/)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_VK);
+  FLOAT *pfDest = _pGfx->gl_SvkMain->gl_VkTextureMatrix[GFX_iActiveTexUnit];
+  if (pfMatrix != NULL) {
+    memcpy(pfDest, pfMatrix, 16 * sizeof(FLOAT));
+  } else {
+    memset(pfDest, 0, 16 * sizeof(FLOAT));
+    pfDest[0] = pfDest[5] = pfDest[10] = pfDest[15] = 1.0f;
+  }
 }
 
 static void svk_SetConstantColor(COLOR col)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_VK);
+  UBYTE r, g, b, a;
+  ColorToRGBA(col, r, g, b, a);
+  FLOAT *pfColor = _pGfx->gl_SvkMain->gl_VkConstantColor;
+  pfColor[0] = r / 255.0f;
+  pfColor[1] = g / 255.0f;
+  pfColor[2] = b / 255.0f;
+  pfColor[3] = a / 255.0f;
+  GFX_bColorArray = FALSE;
 }
 #pragma endregion
 

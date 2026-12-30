@@ -27,7 +27,7 @@ void SvkMain::CreateDescriptorSetLayouts()
   uniformBinding.descriptorCount = 1;
   uniformBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
   uniformBinding.pImmutableSamplers = nullptr;
-  uniformBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+  uniformBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
   VkDescriptorSetLayoutCreateInfo uniformLayoutInfo = {};
   uniformLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -63,7 +63,7 @@ void SvkMain::CreateDescriptorSetLayouts()
 
   VkPushConstantRange colorScalePushConstant = {};
   colorScalePushConstant.offset = 0;
-  colorScalePushConstant.size = sizeof(float);
+  colorScalePushConstant.size = 16;
   colorScalePushConstant.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
   // create default layout

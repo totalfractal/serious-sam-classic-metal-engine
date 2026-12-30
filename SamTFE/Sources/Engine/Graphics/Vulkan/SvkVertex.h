@@ -29,7 +29,7 @@ struct SvkVertex
   FLOAT Position[4];
   FLOAT Color[4];
   FLOAT Normal[4];
-  FLOAT TexCoord[8];
+  FLOAT TexCoord[16];
 
   // default constructor
   SvkVertex()
@@ -39,8 +39,13 @@ struct SvkVertex
     Color[0] = Color[1] = Color[2] = Color[3] = 1.0f;
     Normal[0] = Normal[2] = Normal[3] = 0.0f;
     Normal[1] = 1.0f;
-    TexCoord[0] = TexCoord[1] = TexCoord[2] = TexCoord[3] =
-      TexCoord[4] = TexCoord[5] = TexCoord[6] = TexCoord[7] = 0.0f;
+    for (int i = 0; i < 4; i++)
+    {
+      TexCoord[i*4 + 0] = 0.0f;
+      TexCoord[i*4 + 1] = 0.0f;
+      TexCoord[i*4 + 2] = 0.0f;
+      TexCoord[i*4 + 3] = 1.0f;
+    }
   }
 
   inline void SetPosition(FLOAT px, FLOAT py, FLOAT pz)
@@ -95,8 +100,18 @@ struct SvkVertex
 
   inline void SetTexCoord(INDEX tIndex, FLOAT tx, FLOAT ty)
   {
-    TexCoord[tIndex * 2 + 0] = tx;
-    TexCoord[tIndex * 2 + 1] = ty;
+    TexCoord[tIndex * 4 + 0] = tx;
+    TexCoord[tIndex * 4 + 1] = ty;
+    TexCoord[tIndex * 4 + 2] = 0.0f;
+    TexCoord[tIndex * 4 + 3] = 1.0f;
+  }
+
+  inline void SetTexCoord4(INDEX tIndex, FLOAT ts, FLOAT tt, FLOAT tr, FLOAT tq)
+  {
+    TexCoord[tIndex * 4 + 0] = ts;
+    TexCoord[tIndex * 4 + 1] = tt;
+    TexCoord[tIndex * 4 + 2] = tr;
+    TexCoord[tIndex * 4 + 3] = tq;
   }
 };
 
@@ -105,26 +120,28 @@ struct SvkVertex
 #define SVK_VERT_POS_SIZE       (4 * sizeof(FLOAT))
 #define SVK_VERT_COL_SIZE       (4 * sizeof(FLOAT))
 #define SVK_VERT_NOR_SIZE       (4 * sizeof(FLOAT))
-#define SVK_VERT_TEX01_SIZE     (4 * sizeof(FLOAT))
-#define SVK_VERT_TEX23_SIZE     (4 * sizeof(FLOAT))
+#define SVK_VERT_TEX_SIZE       (4 * sizeof(FLOAT))
 
 #define SVK_VERT_POS_FORMAT     VK_FORMAT_R32G32B32A32_SFLOAT
 #define SVK_VERT_COL_FORMAT     VK_FORMAT_R32G32B32A32_SFLOAT
 #define SVK_VERT_NOR_FORMAT     VK_FORMAT_R32G32B32A32_SFLOAT
-#define SVK_VERT_TEX01_FORMAT   VK_FORMAT_R32G32B32A32_SFLOAT
-#define SVK_VERT_TEX23_FORMAT   VK_FORMAT_R32G32B32A32_SFLOAT
+#define SVK_VERT_TEX_FORMAT     VK_FORMAT_R32G32B32A32_SFLOAT
 
 #define SVK_VERT_POS_OFFSET     (offsetof(SvkVertex, Position))
 #define SVK_VERT_COL_OFFSET     (offsetof(SvkVertex, Color))
 #define SVK_VERT_NOR_OFFSET     (offsetof(SvkVertex, Normal))
-#define SVK_VERT_TEX01_OFFSET   (offsetof(SvkVertex, TexCoord) + 0)
-#define SVK_VERT_TEX23_OFFSET   (offsetof(SvkVertex, TexCoord) + 4 * sizeof(FLOAT))
+#define SVK_VERT_TEX0_OFFSET    (offsetof(SvkVertex, TexCoord) + 0 * 4 * sizeof(FLOAT))
+#define SVK_VERT_TEX1_OFFSET    (offsetof(SvkVertex, TexCoord) + 1 * 4 * sizeof(FLOAT))
+#define SVK_VERT_TEX2_OFFSET    (offsetof(SvkVertex, TexCoord) + 2 * 4 * sizeof(FLOAT))
+#define SVK_VERT_TEX3_OFFSET    (offsetof(SvkVertex, TexCoord) + 3 * 4 * sizeof(FLOAT))
 
 #define SVK_VERT_POS_LOC        (0)
 #define SVK_VERT_COL_LOC        (1)
 #define SVK_VERT_NOR_LOC        (2)
-#define SVK_VERT_TEX01_LOC      (3)
-#define SVK_VERT_TEX23_LOC      (4)
+#define SVK_VERT_TEX0_LOC       (3)
+#define SVK_VERT_TEX1_LOC       (4)
+#define SVK_VERT_TEX2_LOC       (5)
+#define SVK_VERT_TEX3_LOC       (6)
 
 
 #endif

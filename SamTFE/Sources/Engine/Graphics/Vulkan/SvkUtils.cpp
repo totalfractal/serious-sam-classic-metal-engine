@@ -292,7 +292,7 @@ void SvkMain::CreateVertexLayouts()
   auto &attrs = gl_VkDefaultVertexLayout->svl_Attributes;
 
   binds.New(1);
-  attrs.New(5);
+  attrs.New(7);
 
   binds[0].binding = 0;
   binds[0].stride = SVK_VERT_SIZE;
@@ -314,14 +314,24 @@ void SvkMain::CreateVertexLayouts()
   attrs[2].offset = SVK_VERT_NOR_OFFSET;
 
   attrs[3].binding = 0;
-  attrs[3].location = SVK_VERT_TEX01_LOC;
-  attrs[3].format = SVK_VERT_TEX01_FORMAT;
-  attrs[3].offset = SVK_VERT_TEX01_OFFSET;
+  attrs[3].location = SVK_VERT_TEX0_LOC;
+  attrs[3].format = SVK_VERT_TEX_FORMAT;
+  attrs[3].offset = SVK_VERT_TEX0_OFFSET;
 
   attrs[4].binding = 0;
-  attrs[4].location = SVK_VERT_TEX23_LOC;
-  attrs[4].format = SVK_VERT_TEX23_FORMAT;
-  attrs[4].offset = SVK_VERT_TEX23_OFFSET;
+  attrs[4].location = SVK_VERT_TEX1_LOC;
+  attrs[4].format = SVK_VERT_TEX_FORMAT;
+  attrs[4].offset = SVK_VERT_TEX1_OFFSET;
+
+  attrs[5].binding = 0;
+  attrs[5].location = SVK_VERT_TEX2_LOC;
+  attrs[5].format = SVK_VERT_TEX_FORMAT;
+  attrs[5].offset = SVK_VERT_TEX2_OFFSET;
+
+  attrs[6].binding = 0;
+  attrs[6].location = SVK_VERT_TEX3_LOC;
+  attrs[6].format = SVK_VERT_TEX_FORMAT;
+  attrs[6].offset = SVK_VERT_TEX3_OFFSET;
 }
 
 void SvkMain::DestroyVertexLayouts()

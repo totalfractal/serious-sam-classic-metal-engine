@@ -489,6 +489,13 @@ void SvkMain::Reset_Vulkan()
   Svk_MatSetIdentity(VkViewMatrix);
 
   GFX_iActiveTexUnit = 0;
+  for (INDEX i = 0; i < GFX_MAXTEXUNITS; i++) {
+    memset(gl_VkTextureMatrix[i], 0, sizeof(gl_VkTextureMatrix[i]));
+    gl_VkTextureMatrix[i][0] = gl_VkTextureMatrix[i][5] =
+      gl_VkTextureMatrix[i][10] = gl_VkTextureMatrix[i][15] = 1.0f;
+  }
+  gl_VkConstantColor[0] = gl_VkConstantColor[1] = gl_VkConstantColor[2] = gl_VkConstantColor[3] = 1.0f;
+  for (INDEX i = 0; i < 4; i++) gl_VkClipPlane[i] = 0.0;
 }
 
 // prepares Vulkan drawing context, almost everything copied from OpenGL
@@ -530,8 +537,7 @@ void SvkMain::InitContext_Vulkan()
   // vertices array for Vulkan
   gl_VkVerts.New(SVK_VERT_START_COUNT);
   gl_VkVerts.SetAllocationStep(SVK_VERT_ALLOC_STEP);
-  // always true on Vulkan
-  GFX_bColorArray = TRUE;
+  GFX_bColorArray = FALSE;
 
   // report header
   CPrintF(TRANS("\n* Vulkan context created: *------------------------------------\n"));
@@ -547,7 +553,7 @@ void SvkMain::InitContext_Vulkan()
   _pGfx->gl_iTessellationLevel = 0;
   _pGfx->gl_iMaxTessellationLevel = 0;
 
-  GFX_bColorArray = TRUE;
+  GFX_bColorArray = FALSE;
 
   _pGfx->gl_ulFlags |= GLF_HASACCELERATION;
   _pGfx->gl_ulFlags |= GLF_32BITTEXTURES;
@@ -1122,6 +1128,61 @@ VkCommandBuffer SvkMain::GetCurrentCmdBuffer()
   return gl_VkCmdBuffers[gl_VkCmdBufferCurrent];
 }
 
+// Must match MainBuffer in the Textured vertex/fragment shaders.
+struct SvkDrawUniformBuffer
+{
+  FLOAT mvp[16];
+  FLOAT textureMatrices[GFX_MAXTEXUNITS][16];
+  FLOAT constantColor[4];
+  FLOAT clipPlane[4];
+};
+static_assert(sizeof(SvkDrawUniformBuffer) == 352, "unexpected Vulkan uniform block size");
+
+struct SvkDrawPushConstants
+{
+  FLOAT colorScale;
+  uint32_t useVertexColor;
+  uint32_t clipPlaneEnabled;
+  uint32_t padding;
+};
+static_assert(sizeof(SvkDrawPushConstants) == 16, "unexpected Vulkan push constant size");
+
+static bool SvkInvertMatrix(const FLOAT *m, FLOAT *out)
+{
+  double a[4][8];
+  for (int r = 0; r < 4; r++) {
+    for (int c = 0; c < 4; c++) {
+      a[r][c] = m[c * 4 + r];
+      a[r][c + 4] = (r == c) ? 1.0 : 0.0;
+    }
+  }
+  for (int col = 0; col < 4; col++) {
+    int pivot = col;
+    for (int r = col + 1; r < 4; r++) {
+      if (fabs(a[r][col]) > fabs(a[pivot][col])) pivot = r;
+    }
+    if (fabs(a[pivot][col]) < 1e-20) return false;
+    if (pivot != col) {
+      for (int c = 0; c < 8; c++) {
+        double t = a[col][c];
+        a[col][c] = a[pivot][c];
+        a[pivot][c] = t;
+      }
+    }
+    const double scale = a[col][col];
+    for (int c = 0; c < 8; c++) a[col][c] /= scale;
+    for (int r = 0; r < 4; r++) {
+      if (r == col) continue;
+      const double factor = a[r][col];
+      for (int c = 0; c < 8; c++) a[r][c] -= factor * a[col][c];
+    }
+  }
+  for (int r = 0; r < 4; r++) {
+    for (int c = 0; c < 4; c++) out[c * 4 + r] = (FLOAT)a[r][c + 4];
+  }
+  return true;
+}
+
 void SvkMain::DrawTriangles(uint32_t indexCount, const uint32_t *indices)
 {
   VkCommandBuffer cmd = gl_VkCmdBuffers[gl_VkCmdBufferCurrent];
@@ -1132,7 +1193,7 @@ void SvkMain::DrawTriangles(uint32_t indexCount, const uint32_t *indices)
 
   uint32_t vertsSize = verts.Count() * SVK_VERT_SIZE;
   uint32_t indicesSize = indexCount * sizeof(UINT);
-  uint32_t uniformSize = 16 * sizeof(FLOAT);
+  uint32_t uniformSize = sizeof(SvkDrawUniformBuffer);
 
   // get buffers
   SvkDynamicBuffer vertexBuffer, indexBuffer;
@@ -1166,10 +1227,31 @@ void SvkMain::DrawTriangles(uint32_t indexCount, const uint32_t *indices)
     Svk_MatCopy(mvp, VkProjectionMatrix);
   }
 
+  SvkDrawUniformBuffer drawUniforms;
+  memset(&drawUniforms, 0, sizeof(drawUniforms));
+  memcpy(drawUniforms.mvp, mvp, sizeof(mvp));
+  memcpy(drawUniforms.textureMatrices, gl_VkTextureMatrix, sizeof(drawUniforms.textureMatrices));
+  memcpy(drawUniforms.constantColor, gl_VkConstantColor, sizeof(drawUniforms.constantColor));
+
+  uint32_t clipPlaneEnabled = 0;
+  if (GFX_bClipPlane) {
+    FLOAT invProjection[16];
+    if (SvkInvertMatrix(VkProjectionMatrix, invProjection)) {
+      for (int j = 0; j < 4; j++) {
+        drawUniforms.clipPlane[j] = (FLOAT)(
+          invProjection[j * 4 + 0] * gl_VkClipPlane[0] +
+          invProjection[j * 4 + 1] * gl_VkClipPlane[1] +
+          invProjection[j * 4 + 2] * gl_VkClipPlane[2] +
+          invProjection[j * 4 + 3] * gl_VkClipPlane[3]);
+      }
+      clipPlaneEnabled = 1;
+    }
+  }
+
   // copy data
   memcpy(vertexBuffer.sdb_Data, &verts[0], vertsSize);
   memcpy(indexBuffer.sdb_Data, indices, indicesSize);
-  memcpy(uniformBuffer.sdb_Data, mvp, uniformSize);
+  memcpy(uniformBuffer.sdb_Data, &drawUniforms, uniformSize);
 
   uint32_t descSetOffset = (uint32_t)uniformBuffer.sdb_CurrentOffset;
 
@@ -1212,9 +1294,15 @@ void SvkMain::DrawTriangles(uint32_t indexCount, const uint32_t *indices)
     0, 5, sets,
     1, &descSetOffset);
 
-  // set texture color scales
+  SvkDrawPushConstants drawPushConstants;
+  drawPushConstants.colorScale = textureColorScale;
+  drawPushConstants.useVertexColor = GFX_bColorArray ? 1u : 0u;
+  drawPushConstants.clipPlaneEnabled = clipPlaneEnabled;
+  drawPushConstants.padding = 0;
+
+  // set texture scale and the remaining per-draw flags
   vkCmdPushConstants(cmd, gl_VkPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 
-    0, sizeof(float), &textureColorScale);
+    0, sizeof(drawPushConstants), &drawPushConstants);
 
   // set mesh
   vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer.sdb_Buffer, &vertexBuffer.sdb_CurrentOffset);

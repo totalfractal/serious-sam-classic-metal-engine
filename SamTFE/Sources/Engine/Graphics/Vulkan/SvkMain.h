@@ -169,6 +169,10 @@ public:
 
   // current mesh
   CStaticStackArray<SvkVertex>    gl_VkVerts;
+  // per-draw state not baked into pipeline flags
+  FLOAT                           gl_VkTextureMatrix[GFX_MAXTEXUNITS][16];
+  FLOAT                           gl_VkConstantColor[4];
+  DOUBLE                          gl_VkClipPlane[4];
 
 public:
   SvkMain();
