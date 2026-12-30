@@ -110,21 +110,13 @@ inline static void SetMatrixDiagonal(Matrix12 &mat,FLOAT fValue)
 // Set texture matrix
 static inline void gfxSetTextureMatrix2(Matrix12 *pMatrix)
 {
-  /*pglMatrixMode( GL_TEXTURE);
-  if(pMatrix==NULL) {
-    pglLoadIdentity();
+  if (pMatrix==NULL) {
+    gfxSetTextureMatrix(NULL);
   } else {
     Matrix16 mrot16;
-    Matrix16 mtra16;
     CreateOpenGLMatrix(*pMatrix,mrot16);
-
-    Matrix12 mtr12;
-    SetMatrixDiagonal(mtr12,1);
-    CreateOpenGLMatrix(mtr12,mtra16);
-    pglLoadMatrixf(mtra16);
-    pglMultMatrixf(mrot16);
+    gfxSetTextureMatrix(mrot16);
   }
-  pglMatrixMode(GL_MODELVIEW);*/
 }
 
 
