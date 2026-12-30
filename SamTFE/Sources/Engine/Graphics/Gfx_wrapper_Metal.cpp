@@ -331,6 +331,7 @@ static void mtl_SetColorArray(GFXColor *pcol)
     verts[i].SetColorRGBA(pcol[i].ub.r / 255.0f, pcol[i].ub.g / 255.0f,
       pcol[i].ub.b / 255.0f, pcol[i].ub.a / 255.0f);
   }
+  GFX_bColorArray = TRUE;
 
   _sfStats.StopTimer(CStatForm::STI_GFXAPI);
 }
@@ -344,9 +345,17 @@ static void mtl_SetTexCoordArray(GFXTexCoord *ptex, BOOL b4/*=FALSE*/)
   CStaticStackArray<MtlVertex> &verts = _pGfx->gl_MtlMain->gl_MtlVerts;
   INDEX ctVtx = verts.Count();
   ASSERT(ctVtx > 0);
-  const int inc = b4 ? 2 : 1;
-  for (INDEX i = 0; i < ctVtx; i += inc) {
-    verts[i].SetTexCoord(GFX_iActiveTexUnit, ptex[i].uv.u, ptex[i].uv.v);
+  if (b4) {
+    // The engine passes an array of GFXTexCoord4 values in this case; the
+    // pointer type is only the historical wrapper signature.
+    const GFXTexCoord4 *ptex4 = (const GFXTexCoord4 *)ptex;
+    for (INDEX i = 0; i < ctVtx; i++) {
+      verts[i].SetTexCoord4(GFX_iActiveTexUnit, ptex4[i].s, ptex4[i].t, ptex4[i].r, ptex4[i].q);
+    }
+  } else {
+    for (INDEX i = 0; i < ctVtx; i++) {
+      verts[i].SetTexCoord(GFX_iActiveTexUnit, ptex[i].uv.u, ptex[i].uv.v);
+    }
   }
 
   _sfStats.StopTimer(CStatForm::STI_GFXAPI);
@@ -398,7 +407,7 @@ static void mtl_EnableColorArray(void)
 static void mtl_DisableColorArray(void)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_MTL);
-  GFX_bColorArray = TRUE;
+  GFX_bColorArray = FALSE;
 }
 static void mtl_LockArrays(void)
 {
@@ -427,7 +436,7 @@ static void mtl_DisableClipping(void)
 static void mtl_EnableClipPlane(void)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_MTL);
-  GFX_bClipPlane = FALSE;
+  GFX_bClipPlane = TRUE;
 }
 static void mtl_DisableClipPlane(void)
 {
@@ -437,6 +446,8 @@ static void mtl_DisableClipPlane(void)
 static void mtl_ClipPlane(const DOUBLE *pdViewPlane)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_MTL);
+  ASSERT(pdViewPlane != NULL);
+  for (INDEX i = 0; i < 4; i++) _pGfx->gl_MtlMain->gl_MtlClipPlane[i] = pdViewPlane[i];
 }
 static void mtl_EnableTruform(void)
 {
@@ -451,10 +462,25 @@ static void mtl_DisableTruform(void)
 static void mtl_SetTextureMatrix(const FLOAT *pfMatrix/*=NULL*/)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_MTL);
+  FLOAT *pfDest = _pGfx->gl_MtlMain->gl_MtlTextureMatrix[GFX_iActiveTexUnit];
+  if (pfMatrix != NULL) {
+    memcpy(pfDest, pfMatrix, 16 * sizeof(FLOAT));
+  } else {
+    memset(pfDest, 0, 16 * sizeof(FLOAT));
+    pfDest[0] = pfDest[5] = pfDest[10] = pfDest[15] = 1.0f;
+  }
 }
 static void mtl_SetConstantColor(COLOR col)
 {
   ASSERT(_pGfx->gl_eCurrentAPI == GAT_MTL);
+  UBYTE r, g, b, a;
+  ColorToRGBA(col, r, g, b, a);
+  FLOAT *pfColor = _pGfx->gl_MtlMain->gl_MtlConstantColor;
+  pfColor[0] = r / 255.0f;
+  pfColor[1] = g / 255.0f;
+  pfColor[2] = b / 255.0f;
+  pfColor[3] = a / 255.0f;
+  GFX_bColorArray = FALSE;
 }
 
 #endif // SE1_METAL

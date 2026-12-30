@@ -62,12 +62,28 @@ extern BOOL GFX_abTexture[GFX_MAXTEXUNITS];
 extern INDEX GFX_iTexModulation[GFX_MAXTEXUNITS];
 extern INDEX GFX_iActiveTexUnit;
 extern BOOL GFX_bViewMatrix;
+extern BOOL GFX_bColorArray;
+extern BOOL GFX_bClipPlane;
 extern FLOAT GFX_fMinDepthRange;
 extern FLOAT GFX_fMaxDepthRange;
 
 // Matrices of the Metal backend (Gfx_Metal.mm).
 extern FLOAT MtlProjectionMatrix[16];
 extern FLOAT MtlViewMatrix[16];
+
+// Must match MtlDrawUniforms in the MSL source above byte for byte.
+struct alignas(16) MtlDrawUniforms
+{
+  FLOAT textureMatrices[GFX_MAXTEXUNITS][16];
+  FLOAT constantColor[4];
+  FLOAT clipPlane[4];
+  FLOAT colorScale;
+  unsigned int useVertexColor;
+  unsigned int clipPlaneEnabled;
+  FLOAT padding[3];
+};
+static_assert(GFX_MAXTEXUNITS == 4, "the MSL uniform block has four texture units");
+static_assert(sizeof(MtlDrawUniforms) == 320, "unexpected MSL uniform block size");
 
 // ============================================================================
 //  State encoding
@@ -213,16 +229,29 @@ struct MtlVertex
     float4 Position;
     float4 Color;
     float4 Normal;
-    float4 TexCoord01;
-    float4 TexCoord23;
+    float4 TexCoord[4];
+};
+
+struct MtlDrawUniforms
+{
+    float4x4 textureMatrices[4];
+    float4 constantColor;
+    float4 clipPlane;
+    float colorScale;
+    uint useVertexColor;
+    uint clipPlaneEnabled;
+    float padding[3];
 };
 
 struct MtlVarying
 {
     float4 position [[position]];
     float4 color;
-    float4 uv01;
-    float4 uv23;
+    float4 uv0;
+    float4 uv1;
+    float4 uv2;
+    float4 uv3;
+    float4 clipPosition;
 };
 
 vertex MtlVarying ss_vertex(uint vid [[vertex_id]],
@@ -232,35 +261,54 @@ vertex MtlVarying ss_vertex(uint vid [[vertex_id]],
     MtlVertex v = vertices[vid];
     MtlVarying o;
     o.position = mvp * v.Position;
+    o.clipPosition = o.position;
     o.color = v.Color;
-    o.uv01 = v.TexCoord01;
-    o.uv23 = v.TexCoord23;
+    o.uv0 = v.TexCoord[0];
+    o.uv1 = v.TexCoord[1];
+    o.uv2 = v.TexCoord[2];
+    o.uv3 = v.TexCoord[3];
     return o;
 }
 
 fragment float4 ss_fragment(MtlVarying in [[stage_in]],
-                            constant float &colorScale [[buffer(0)]],
+                            constant MtlDrawUniforms &u [[buffer(0)]],
                             texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]],
                             texture2d<float> t1 [[texture(1)]], sampler s1 [[sampler(1)]],
                             texture2d<float> t2 [[texture(2)]], sampler s2 [[sampler(2)]],
                             texture2d<float> t3 [[texture(3)]], sampler s3 [[sampler(3)]])
 {
-    float4 c = t0.sample(s0, in.uv01.xy) * t1.sample(s1, in.uv01.zw) *
-               t2.sample(s2, in.uv23.xy) * t3.sample(s3, in.uv23.zw) *
-               in.color * colorScale;
+    if (u.clipPlaneEnabled != 0 && dot(u.clipPlane, in.clipPosition) < 0.0)
+        discard_fragment();
+
+    float4 uv0 = u.textureMatrices[0] * in.uv0;
+    float4 uv1 = u.textureMatrices[1] * in.uv1;
+    float4 uv2 = u.textureMatrices[2] * in.uv2;
+    float4 uv3 = u.textureMatrices[3] * in.uv3;
+    float4 vertexColor = u.useVertexColor != 0 ? in.color : u.constantColor;
+    float4 c = t0.sample(s0, uv0.xy / uv0.w) * t1.sample(s1, uv1.xy / uv1.w) *
+               t2.sample(s2, uv2.xy / uv2.w) * t3.sample(s3, uv3.xy / uv3.w) *
+               vertexColor * u.colorScale;
     return c;
 }
 
 fragment float4 ss_fragment_alpha(MtlVarying in [[stage_in]],
-                                  constant float &colorScale [[buffer(0)]],
+                                  constant MtlDrawUniforms &u [[buffer(0)]],
                                   texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]],
                                   texture2d<float> t1 [[texture(1)]], sampler s1 [[sampler(1)]],
                                   texture2d<float> t2 [[texture(2)]], sampler s2 [[sampler(2)]],
                                   texture2d<float> t3 [[texture(3)]], sampler s3 [[sampler(3)]])
 {
-    float4 c = t0.sample(s0, in.uv01.xy) * t1.sample(s1, in.uv01.zw) *
-               t2.sample(s2, in.uv23.xy) * t3.sample(s3, in.uv23.zw) *
-               in.color * colorScale;
+    if (u.clipPlaneEnabled != 0 && dot(u.clipPlane, in.clipPosition) < 0.0)
+        discard_fragment();
+
+    float4 uv0 = u.textureMatrices[0] * in.uv0;
+    float4 uv1 = u.textureMatrices[1] * in.uv1;
+    float4 uv2 = u.textureMatrices[2] * in.uv2;
+    float4 uv3 = u.textureMatrices[3] * in.uv3;
+    float4 vertexColor = u.useVertexColor != 0 ? in.color : u.constantColor;
+    float4 c = t0.sample(s0, uv0.xy / uv0.w) * t1.sample(s1, uv1.xy / uv1.w) *
+               t2.sample(s2, uv2.xy / uv2.w) * t3.sample(s3, uv3.xy / uv3.w) *
+               vertexColor * u.colorScale;
     if (c.a < 0.5)
         discard_fragment();
     return c;
@@ -640,7 +688,14 @@ void MtlMain::Reset_Metal()
     gl_MtlActiveSamplerFlags[i].eWrapU = 0;
     gl_MtlActiveSamplerFlags[i].eWrapV = 0;
     gl_MtlActiveSamplerFlags[i].ctAnisotropy = 1;
+    memset(gl_MtlTextureMatrix[i], 0, sizeof(gl_MtlTextureMatrix[i]));
+    gl_MtlTextureMatrix[i][0] = 1.0f;
+    gl_MtlTextureMatrix[i][5] = 1.0f;
+    gl_MtlTextureMatrix[i][10] = 1.0f;
+    gl_MtlTextureMatrix[i][15] = 1.0f;
   }
+  gl_MtlConstantColor[0] = gl_MtlConstantColor[1] = gl_MtlConstantColor[2] = gl_MtlConstantColor[3] = 1.0f;
+  for (INDEX i = 0; i < 4; i++) gl_MtlClipPlane[i] = 0.0;
   GFX_iActiveTexUnit = 0;
 }
 
@@ -861,8 +916,11 @@ void MtlMain::InitContext_Metal()
   GFX_eBlendSrc = GFX_eBlendDst = GFX_ONE;
   GFX_fMinDepthRange = 0.0f;
   GFX_fMaxDepthRange = 1.0f;
-  GFX_bColorArray = TRUE;
+  GFX_bColorArray = FALSE;
 
+  // Reset per-draw state that persists across frames (texture matrices,
+  // constant color, clip plane) when the graphics context is (re)created.
+  Reset_Metal();
   gl_MtlState.Reset();
   gl_MtlState.eDepthFunc = GFX_LESS_EQUAL;
   gl_MtlState.eBlendSrc = GFX_ONE;
@@ -1289,6 +1347,46 @@ static void MtlMultiplyMatrices(FLOAT *result, const FLOAT *a, const FLOAT *b)
   memcpy(result, tmp, sizeof(tmp));
 }
 
+// Invert a column-major 4x4 matrix, used to move the user clip plane from
+// eye space (OpenGL's glClipPlane convention) into clip space.
+static bool MtlInvertMatrix(const FLOAT *m, FLOAT *out)
+{
+  double a[4][8];
+  for (int r = 0; r < 4; r++) {
+    for (int c = 0; c < 4; c++) {
+      a[r][c] = m[c * 4 + r];
+      a[r][c + 4] = (r == c) ? 1.0 : 0.0;
+    }
+  }
+
+  for (int col = 0; col < 4; col++) {
+    int pivot = col;
+    for (int r = col + 1; r < 4; r++) {
+      if (fabs(a[r][col]) > fabs(a[pivot][col])) pivot = r;
+    }
+    if (fabs(a[pivot][col]) < 1e-20) return false;
+    if (pivot != col) {
+      for (int c = 0; c < 8; c++) {
+        double t = a[col][c];
+        a[col][c] = a[pivot][c];
+        a[pivot][c] = t;
+      }
+    }
+    const double scale = a[col][col];
+    for (int c = 0; c < 8; c++) a[col][c] /= scale;
+    for (int r = 0; r < 4; r++) {
+      if (r == col) continue;
+      const double factor = a[r][col];
+      for (int c = 0; c < 8; c++) a[r][c] -= factor * a[col][c];
+    }
+  }
+
+  for (int r = 0; r < 4; r++) {
+    for (int c = 0; c < 4; c++) out[c * 4 + r] = (FLOAT)a[r][c + 4];
+  }
+  return true;
+}
+
 void MtlMain::DrawTriangles(unsigned int indexCount, const unsigned int *indices)
 {
   MtlImpl *m = pImpl;
@@ -1374,7 +1472,27 @@ void MtlMain::DrawTriangles(unsigned int indexCount, const unsigned int *indices
     [m->encoder setFragmentSamplerState:sampler atIndex:i];
   }
 
-  [m->encoder setFragmentBytes:&textureColorScale length:sizeof(textureColorScale) atIndex:0];
+  MtlDrawUniforms u;
+  memset(&u, 0, sizeof(u));
+  memcpy(u.textureMatrices, gl_MtlTextureMatrix, sizeof(u.textureMatrices));
+  memcpy(u.constantColor, gl_MtlConstantColor, sizeof(u.constantColor));
+  u.colorScale = textureColorScale;
+  u.useVertexColor = GFX_bColorArray ? 1u : 0u;
+  if (GFX_bClipPlane) {
+    FLOAT invProjection[16];
+    if (MtlInvertMatrix(MtlProjectionMatrix, invProjection)) {
+      // p_clip = transpose(inverse(P)) * p_eye.
+      for (int j = 0; j < 4; j++) {
+        u.clipPlane[j] = (FLOAT)(
+          invProjection[j * 4 + 0] * gl_MtlClipPlane[0] +
+          invProjection[j * 4 + 1] * gl_MtlClipPlane[1] +
+          invProjection[j * 4 + 2] * gl_MtlClipPlane[2] +
+          invProjection[j * 4 + 3] * gl_MtlClipPlane[3]);
+      }
+      u.clipPlaneEnabled = 1u;
+    }
+  }
+  [m->encoder setFragmentBytes:&u length:sizeof(u) atIndex:0];
   [m->encoder drawIndexedPrimitives:primitive
                         indexCount:(NSUInteger)drawIndexCount
                          indexType:MTLIndexTypeUInt32

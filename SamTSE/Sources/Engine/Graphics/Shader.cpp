@@ -150,7 +150,10 @@ void shaDoFogPass(void)
   if(_paHazeUVMap!=NULL) {
     gfxSetTextureWrapping( GFX_CLAMP, GFX_CLAMP);
     gfxSetTexture( _haze_ulTexture, _haze_tpLocal);
-    gfxSetTexCoordArray(_paHazeUVMap, TRUE);
+    // Ska supplies this map as GFXTexCoord (s,t), not as a projective
+    // GFXTexCoord4 array.  Passing TRUE used to read past the buffer on the
+    // fixed-function OpenGL path and must not be treated as four components.
+    gfxSetTexCoordArray(_paHazeUVMap, FALSE);
     gfxBlendFunc( GFX_SRC_ALPHA, GFX_INV_SRC_ALPHA);
     gfxEnableBlend();
     // set vertex color array for haze
@@ -862,4 +865,3 @@ void CShader::Read_t(CTStream *istrFile)
     istrFile->Throw_t("CDynamicLoader::GetSymbol() 'ShaderDesc' Error: %s", hLibrary->GetError());
   }
 }
-

@@ -94,7 +94,10 @@ struct MtlVertex
   FLOAT Position[4];
   FLOAT Color[4];
   FLOAT Normal[4];
-  FLOAT TexCoord[8];
+  // Four coordinates per texture unit (s, t, r, q).  The engine uses the
+  // fourth component for projective texture mapping and the texture matrix
+  // needs all four when it is applied.
+  FLOAT TexCoord[16];
 
   MtlVertex()
   {
@@ -103,8 +106,13 @@ struct MtlVertex
     Color[0] = Color[1] = Color[2] = Color[3] = 1.0f;
     Normal[0] = Normal[2] = Normal[3] = 0.0f;
     Normal[1] = 1.0f;
-    TexCoord[0] = TexCoord[1] = TexCoord[2] = TexCoord[3] =
-      TexCoord[4] = TexCoord[5] = TexCoord[6] = TexCoord[7] = 0.0f;
+    for (int i = 0; i < 4; i++)
+    {
+      TexCoord[i*4 + 0] = 0.0f;
+      TexCoord[i*4 + 1] = 0.0f;
+      TexCoord[i*4 + 2] = 0.0f;
+      TexCoord[i*4 + 3] = 1.0f;
+    }
   }
 
   inline void SetPosition(FLOAT px, FLOAT py, FLOAT pz)
@@ -121,8 +129,17 @@ struct MtlVertex
   }
   inline void SetTexCoord(INDEX tIndex, FLOAT tx, FLOAT ty)
   {
-    TexCoord[tIndex*2 + 0] = tx;
-    TexCoord[tIndex*2 + 1] = ty;
+    TexCoord[tIndex*4 + 0] = tx;
+    TexCoord[tIndex*4 + 1] = ty;
+    TexCoord[tIndex*4 + 2] = 0.0f;
+    TexCoord[tIndex*4 + 3] = 1.0f;
+  }
+  inline void SetTexCoord4(INDEX tIndex, FLOAT ts, FLOAT tt, FLOAT tr, FLOAT tq)
+  {
+    TexCoord[tIndex*4 + 0] = ts;
+    TexCoord[tIndex*4 + 1] = tt;
+    TexCoord[tIndex*4 + 2] = tr;
+    TexCoord[tIndex*4 + 3] = tq;
   }
 };
 #define MTL_VERT_SIZE (sizeof(MtlVertex))
@@ -132,6 +149,9 @@ class MtlMain
 public:
   MtlRenderState gl_MtlState;
   CStaticStackArray<MtlVertex> gl_MtlVerts;
+  FLOAT gl_MtlTextureMatrix[GFX_MAXTEXUNITS][16];
+  FLOAT gl_MtlConstantColor[4];
+  DOUBLE gl_MtlClipPlane[4];
 
   // per texture unit bindings (valid after SetTexture)
   unsigned int gl_MtlActiveTextureIds[GFX_MAXTEXUNITS];
