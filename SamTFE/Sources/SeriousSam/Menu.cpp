@@ -496,6 +496,7 @@ CMGButton mgPlayerProfileOptions;
 CMGButton mgNetworkOptions;
 CMGButton mgCustomOptions;
 CMGButton mgAddonOptions;
+CMGButton mgGameOptions;
 
 // -------- Video options menu
 CVideoOptionsMenu gmVideoOptionsMenu;
@@ -1966,6 +1967,14 @@ void StartSinglePlayerGameOptions(void)
   gmVarMenu.gm_fnmMenuCFG = CTFILENAME("Scripts\\Menu\\SPOptions.cfg");
   ChangeToMenu( &gmVarMenu);
   gmVarMenu.gm_pgmParentMenu = &gmSinglePlayerMenu;
+}
+
+void StartGameOptionsFromOptionsMenu(void)
+{
+  mgVarTitle.mg_strText = TRANS("GAME OPTIONS");
+  gmVarMenu.gm_fnmMenuCFG = CTFILENAME("Scripts\\Menu\\SPOptions.cfg");
+  ChangeToMenu( &gmVarMenu);
+  gmVarMenu.gm_pgmParentMenu = &gmOptionsMenu;
 }
 
 
@@ -5016,7 +5025,7 @@ void COptionsMenu::Initialize_t(void)
 
   mgVideoOptions.mg_bfsFontSize = BFS_LARGE;
   mgVideoOptions.mg_boxOnScreen = BoxBigRow(0.0f, _fGlobalButtonAdjuster);
-  mgVideoOptions.mg_pmgUp = &mgAddonOptions;
+  mgVideoOptions.mg_pmgUp = &mgGameOptions;
   mgVideoOptions.mg_pmgDown = &mgAudioOptions;
   mgVideoOptions.mg_strText = TRANS("VIDEO OPTIONS");
   mgVideoOptions.mg_strTip = TRANS("set video mode and driver");
@@ -5062,11 +5071,20 @@ void COptionsMenu::Initialize_t(void)
   mgAddonOptions.mg_bfsFontSize = BFS_LARGE;
   mgAddonOptions.mg_boxOnScreen = BoxBigRow(5, _fGlobalButtonAdjuster);
   mgAddonOptions.mg_pmgUp = &mgCustomOptions;
-  mgAddonOptions.mg_pmgDown = &mgVideoOptions;
+  mgAddonOptions.mg_pmgDown = &mgGameOptions;
   mgAddonOptions.mg_strText = TRANS("EXECUTE ADDON");
   mgAddonOptions.mg_strTip = TRANS("choose from list of addons to execute");
   gm_lhGadgets.AddTail( mgAddonOptions.mg_lnNode);
   mgAddonOptions.mg_pActivatedFunction = &StartAddonsLoadMenu;
+
+  mgGameOptions.mg_bfsFontSize = BFS_LARGE;
+  mgGameOptions.mg_boxOnScreen = BoxBigRow(6, _fGlobalButtonAdjuster);
+  mgGameOptions.mg_pmgUp = &mgAddonOptions;
+  mgGameOptions.mg_pmgDown = &mgVideoOptions;
+  mgGameOptions.mg_strText = TRANS("GAME OPTIONS");
+  mgGameOptions.mg_strTip = TRANS("change gameplay options");
+  gm_lhGadgets.AddTail( mgGameOptions.mg_lnNode);
+  mgGameOptions.mg_pActivatedFunction = &StartGameOptionsFromOptionsMenu;
 }
 
 

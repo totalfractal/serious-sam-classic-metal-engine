@@ -48,7 +48,7 @@ BOOL PeekMessage(MSG *msg, void *hwnd, UINT wMsgFilterMin,
                     msg->message = WM_SYSKEYDOWN;
                 // deliberate fall through...
             case SDL_KEYUP:
-                if (sdlevent.key.keysym.sym == SDLK_BACKQUOTE)
+                if (sdlevent.key.keysym.scancode == SDL_SCANCODE_GRAVE)
                     msg->unicode = '~';  // !!! FIXME: this is all a hack.
                 #if defined(PLATFORM_PANDORA) || defined(PPLATFORM_PYRA)
                 if(sdlevent.key.keysym.sym == SDLK_RSHIFT) {
@@ -58,6 +58,7 @@ BOOL PeekMessage(MSG *msg, void *hwnd, UINT wMsgFilterMin,
                 } else
                 #endif
                 msg->wParam = sdlevent.key.keysym.sym;
+                msg->scancode = sdlevent.key.keysym.scancode;
                 return TRUE;
 
             case SDL_TEXTINPUT:

@@ -1453,7 +1453,7 @@ int SubMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int 
             // !!! FIXME: rcg11162001 This sucks.
             // FIXME: DG: we could use SDL_SCANCODE_GRAVE ?
         #ifdef PLATFORM_UNIX
-        (msg.wParam == SDLK_BACKQUOTE
+        (msg.scancode == SDL_SCANCODE_GRAVE
         #else
         (MapVirtualKey(msg.wParam, 0)==41 // scan code for '~'
         #endif
@@ -1512,7 +1512,7 @@ int SubMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int 
           (msg.wParam==VK_F1 ||
             // !!! FIXME: ugly.
             #ifdef PLATFORM_UNIX
-              msg.wParam == SDLK_BACKQUOTE
+              msg.scancode == SDL_SCANCODE_GRAVE
             #else
               MapVirtualKey(msg.wParam, 0)==41 // scan code for '~'
             #endif

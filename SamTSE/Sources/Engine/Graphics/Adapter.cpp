@@ -186,6 +186,12 @@ void CGfxLibrary::InitAPIs(void)
   VkInstanceCreateInfo instanceInfo = {};
   instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   instanceInfo.pApplicationInfo = &tempAppInfo;
+#ifdef __APPLE__
+  const char *aszPortabilityExtensions[] = { "VK_KHR_portability_enumeration" };
+  instanceInfo.enabledExtensionCount = 1;
+  instanceInfo.ppEnabledExtensionNames = aszPortabilityExtensions;
+  instanceInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+#endif
   VkResult r = vkCreateInstance(&instanceInfo, nullptr, &tempVkInstance);
   if (r != VK_SUCCESS)
   {
@@ -594,4 +600,3 @@ void CDS_ResetMode(void)
   CPrintF(TRANSV("  CDS: mode reset to original desktop settings\n"));
 #endif
 }
-

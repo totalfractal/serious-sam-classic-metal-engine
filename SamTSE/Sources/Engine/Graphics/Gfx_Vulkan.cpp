@@ -199,11 +199,19 @@ BOOL SvkMain::InitDriver_Vulkan()
   }
   // Instance Extensions
   CPrintF("Vulkan: Instance Extensions:\n");
+  BOOL bPortabilityEnumeration = FALSE;
   for (uint32_t i = 0; i < instance_extension_count; i++) {
     VkExtensionProperties *props = &vk_props[i];
     CPrintF("      %-40s",(const char*)props->extensionName);
     gl_VkInstanceExtensions[i] = (const char*)props->extensionName;
     CPrintF(" : extension revision %d\n", props->specVersion);
+    if (strcmp(props->extensionName, "VK_KHR_portability_enumeration") == 0) {
+      bPortabilityEnumeration = TRUE;
+    }
+  }
+  // Required by MoltenVK when enumerating its portability-subset device.
+  if (bPortabilityEnumeration) {
+    instanceInfo.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
   }
 
 #if SVK_ENABLE_VALIDATION
@@ -275,8 +283,15 @@ BOOL SvkMain::InitDriver_Vulkan()
 
   if (gl_VkPhysDeviceExtensions.Count() == 0)
   {
+#ifdef __APPLE__
+    // MoltenVK requires applications to enable this extension when it is offered.
+    gl_VkPhysDeviceExtensions.New(2);
+    gl_VkPhysDeviceExtensions[0] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+    gl_VkPhysDeviceExtensions[1] = "VK_KHR_portability_subset";
+#else
     gl_VkPhysDeviceExtensions.New(1);
     gl_VkPhysDeviceExtensions[0] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+#endif
   }
 
   CPrintF("Vulkan: Try PickPhysicalDevice...\n");

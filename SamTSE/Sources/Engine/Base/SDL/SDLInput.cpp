@@ -71,7 +71,7 @@ extern INDEX inp_ctJoysticksAllowed;
 
 NOTE: Two different types of key codes are used here:
   1) kid - engine internal type - defined in KeyNames.h
-  2) virtkey - virtual key codes used by SDL.
+  2) scancode - physical SDL key codes, independent of keyboard layout.
 
 */
 
@@ -83,149 +83,149 @@ NOTE: Two different types of key codes are used here:
 // basic key conversion table
 struct KeyConversion {
   INDEX kc_iKID;
-  SDL_Keycode kc_iVirtKey;
+  SDL_Scancode kc_iScanCode;
   const char *kc_strName;
   const char *kc_strNameTrans;
 };
 
 static const KeyConversion _akcKeys[] = {
 // reserved for 'no-key-pressed'
-  { KID_NONE, -1, TRANAME("None")},
+  { KID_NONE, SDL_SCANCODE_UNKNOWN, TRANAME("None")},
 
 // numbers row
-  { KID_1               , SDLK_1,      INTNAME("1")},
-  { KID_2               , SDLK_2,      INTNAME("2")},
-  { KID_3               , SDLK_3,      INTNAME("3")},
-  { KID_4               , SDLK_4,      INTNAME("4")},
-  { KID_5               , SDLK_5,      INTNAME("5")},
-  { KID_6               , SDLK_6,      INTNAME("6")},
-  { KID_7               , SDLK_7,      INTNAME("7")},
-  { KID_8               , SDLK_8,      INTNAME("8")},
-  { KID_9               , SDLK_9,      INTNAME("9")},
-  { KID_0               , SDLK_0,      INTNAME("0")},
-  { KID_MINUS           , SDLK_MINUS,  INTNAME("-")},
-  { KID_EQUALS          , SDLK_EQUALS, INTNAME("=")},
-                            
-// 1st alpha row            
-  { KID_Q               , SDLK_q, INTNAME("Q")},
-  { KID_W               , SDLK_w, INTNAME("W")},
-  { KID_E               , SDLK_e, INTNAME("E")},
-  { KID_R               , SDLK_r, INTNAME("R")},
-  { KID_T               , SDLK_t, INTNAME("T")},
-  { KID_Y               , SDLK_y, INTNAME("Y")},
-  { KID_U               , SDLK_u, INTNAME("U")},
-  { KID_I               , SDLK_i, INTNAME("I")},
-  { KID_O               , SDLK_o, INTNAME("O")},
-  { KID_P               , SDLK_p, INTNAME("P")},
-  { KID_LBRACKET        , SDLK_RIGHTPAREN, INTNAME("[")},
-  { KID_RBRACKET        , SDLK_RIGHTPAREN, INTNAME("]")},
-  { KID_BACKSLASH       , SDLK_BACKSLASH,  INTNAME("\\")},
+  { KID_1, SDL_SCANCODE_1, INTNAME("1")},
+  { KID_2, SDL_SCANCODE_2, INTNAME("2")},
+  { KID_3, SDL_SCANCODE_3, INTNAME("3")},
+  { KID_4, SDL_SCANCODE_4, INTNAME("4")},
+  { KID_5, SDL_SCANCODE_5, INTNAME("5")},
+  { KID_6, SDL_SCANCODE_6, INTNAME("6")},
+  { KID_7, SDL_SCANCODE_7, INTNAME("7")},
+  { KID_8, SDL_SCANCODE_8, INTNAME("8")},
+  { KID_9, SDL_SCANCODE_9, INTNAME("9")},
+  { KID_0, SDL_SCANCODE_0, INTNAME("0")},
+  { KID_MINUS, SDL_SCANCODE_MINUS, INTNAME("-")},
+  { KID_EQUALS, SDL_SCANCODE_EQUALS, INTNAME("=")},
 
-// 2nd alpha row            
-  { KID_A               , SDLK_a,   INTNAME("A")},
-  { KID_S               , SDLK_s,   INTNAME("S")},
-  { KID_D               , SDLK_d,   INTNAME("D")},
-  { KID_F               , SDLK_f,   INTNAME("F")},
-  { KID_G               , SDLK_g,   INTNAME("G")},
-  { KID_H               , SDLK_h,   INTNAME("H")},
-  { KID_J               , SDLK_j,   INTNAME("J")},
-  { KID_K               , SDLK_k,   INTNAME("K")},
-  { KID_L               , SDLK_l,   INTNAME("L")},
-  { KID_SEMICOLON       , SDLK_SEMICOLON,   INTNAME(";")},
-  { KID_APOSTROPHE      , SDLK_QUOTE,       INTNAME("'")},
+// 1st alpha row
+  { KID_Q, SDL_SCANCODE_Q, INTNAME("Q")},
+  { KID_W, SDL_SCANCODE_W, INTNAME("W")},
+  { KID_E, SDL_SCANCODE_E, INTNAME("E")},
+  { KID_R, SDL_SCANCODE_R, INTNAME("R")},
+  { KID_T, SDL_SCANCODE_T, INTNAME("T")},
+  { KID_Y, SDL_SCANCODE_Y, INTNAME("Y")},
+  { KID_U, SDL_SCANCODE_U, INTNAME("U")},
+  { KID_I, SDL_SCANCODE_I, INTNAME("I")},
+  { KID_O, SDL_SCANCODE_O, INTNAME("O")},
+  { KID_P, SDL_SCANCODE_P, INTNAME("P")},
+  { KID_LBRACKET, SDL_SCANCODE_LEFTBRACKET, INTNAME("[")},
+  { KID_RBRACKET, SDL_SCANCODE_RIGHTBRACKET, INTNAME("]")},
+  { KID_BACKSLASH, SDL_SCANCODE_BACKSLASH, INTNAME("\\")},
+
+// 2nd alpha row
+  { KID_A, SDL_SCANCODE_A, INTNAME("A")},
+  { KID_S, SDL_SCANCODE_S, INTNAME("S")},
+  { KID_D, SDL_SCANCODE_D, INTNAME("D")},
+  { KID_F, SDL_SCANCODE_F, INTNAME("F")},
+  { KID_G, SDL_SCANCODE_G, INTNAME("G")},
+  { KID_H, SDL_SCANCODE_H, INTNAME("H")},
+  { KID_J, SDL_SCANCODE_J, INTNAME("J")},
+  { KID_K, SDL_SCANCODE_K, INTNAME("K")},
+  { KID_L, SDL_SCANCODE_L, INTNAME("L")},
+  { KID_SEMICOLON, SDL_SCANCODE_SEMICOLON, INTNAME(";")},
+  { KID_APOSTROPHE, SDL_SCANCODE_APOSTROPHE, INTNAME("'")},
 
 // 3rd alpha row
-  { KID_Z               , SDLK_z,   INTNAME("Z")},
-  { KID_X               , SDLK_x,   INTNAME("X")},
-  { KID_C               , SDLK_c,   INTNAME("C")},
-  { KID_V               , SDLK_v,   INTNAME("V")},
-  { KID_B               , SDLK_b,   INTNAME("B")},
-  { KID_N               , SDLK_n,   INTNAME("N")},
-  { KID_M               , SDLK_m,   INTNAME("M")},
-  { KID_COMMA           , SDLK_COMMA,   INTNAME(",")},
-  { KID_PERIOD          , SDLK_PERIOD,   INTNAME(".")},
-  { KID_SLASH           , SDLK_SLASH,   INTNAME("/")},
+  { KID_Z, SDL_SCANCODE_Z, INTNAME("Z")},
+  { KID_X, SDL_SCANCODE_X, INTNAME("X")},
+  { KID_C, SDL_SCANCODE_C, INTNAME("C")},
+  { KID_V, SDL_SCANCODE_V, INTNAME("V")},
+  { KID_B, SDL_SCANCODE_B, INTNAME("B")},
+  { KID_N, SDL_SCANCODE_N, INTNAME("N")},
+  { KID_M, SDL_SCANCODE_M, INTNAME("M")},
+  { KID_COMMA, SDL_SCANCODE_COMMA, INTNAME(",")},
+  { KID_PERIOD, SDL_SCANCODE_PERIOD, INTNAME(".")},
+  { KID_SLASH, SDL_SCANCODE_SLASH, INTNAME("/")},
 
-// row with F-keys                     
-  { KID_F1              , SDLK_F1,   INTNAME("F1")},
-  { KID_F2              , SDLK_F2,   INTNAME("F2")},
-  { KID_F3              , SDLK_F3,   INTNAME("F3")},
-  { KID_F4              , SDLK_F4,   INTNAME("F4")},
-  { KID_F5              , SDLK_F5,   INTNAME("F5")},
-  { KID_F6              , SDLK_F6,   INTNAME("F6")},
-  { KID_F7              , SDLK_F7,   INTNAME("F7")},
-  { KID_F8              , SDLK_F8,   INTNAME("F8")},
-  { KID_F9              , SDLK_F9,   INTNAME("F9")},
-  { KID_F10             , SDLK_F10,  INTNAME("F10")},
-  { KID_F11             , SDLK_F11,  INTNAME("F11")},
-  { KID_F12             , SDLK_F12,  INTNAME("F12")},
-                            
-// extra keys               
-  { KID_ESCAPE          , SDLK_ESCAPE,   TRANAME("Escape")},
-  { KID_TILDE           , -1,            TRANAME("Tilde")},
-  { KID_BACKSPACE       , SDLK_BACKSPACE,     TRANAME("Backspace")},
-  { KID_TAB             , SDLK_TAB,      TRANAME("Tab")},
-  { KID_CAPSLOCK        , SDLK_CAPSLOCK,  TRANAME("Caps Lock")},
-  { KID_ENTER           , SDLK_RETURN,   TRANAME("Enter")},
-  { KID_SPACE           , SDLK_SPACE,    TRANAME("Space")},
-                                            
-// modifier keys                            
-  { KID_LSHIFT          , SDLK_LSHIFT  , TRANAME("Left Shift")},
-  { KID_RSHIFT          , SDLK_RSHIFT  , TRANAME("Right Shift")},
-  { KID_LCONTROL        , SDLK_LCTRL, TRANAME("Left Control")},
-  { KID_RCONTROL        , SDLK_RCTRL, TRANAME("Right Control")},
-  { KID_LALT            , SDLK_LALT   , TRANAME("Left Alt")},
-  { KID_RALT            , SDLK_RALT   , TRANAME("Right Alt")},
-                            
-// navigation keys          
-  { KID_ARROWUP         , SDLK_UP,       TRANAME("Arrow Up")},
-  { KID_ARROWDOWN       , SDLK_DOWN,     TRANAME("Arrow Down")},
-  { KID_ARROWLEFT       , SDLK_LEFT,     TRANAME("Arrow Left")},
-  { KID_ARROWRIGHT      , SDLK_RIGHT,    TRANAME("Arrow Right")},
-  { KID_INSERT          , SDLK_INSERT,   TRANAME("Insert")},
-  { KID_DELETE          , SDLK_DELETE,   TRANAME("Delete")},
-  { KID_HOME            , SDLK_HOME,     TRANAME("Home")},
-  { KID_END             , SDLK_END,      TRANAME("End")},
-  { KID_PAGEUP          , SDLK_PAGEUP,    TRANAME("Page Up")},
-  { KID_PAGEDOWN        , SDLK_PAGEDOWN,     TRANAME("Page Down")},
-  { KID_PRINTSCR        , SDLK_PRINTSCREEN, TRANAME("Print Screen")},
-  { KID_SCROLLLOCK      , SDLK_SCROLLLOCK,   TRANAME("Scroll Lock")},
-  { KID_PAUSE           , SDLK_PAUSE,    TRANAME("Pause")},
-                            
-// numpad numbers           
-  { KID_NUM0            , SDLK_KP_0, INTNAME("Num 0")},
-  { KID_NUM1            , SDLK_KP_1, INTNAME("Num 1")},
-  { KID_NUM2            , SDLK_KP_2, INTNAME("Num 2")},
-  { KID_NUM3            , SDLK_KP_3, INTNAME("Num 3")},
-  { KID_NUM4            , SDLK_KP_4, INTNAME("Num 4")},
-  { KID_NUM5            , SDLK_KP_5, INTNAME("Num 5")},
-  { KID_NUM6            , SDLK_KP_6, INTNAME("Num 6")},
-  { KID_NUM7            , SDLK_KP_7, INTNAME("Num 7")},
-  { KID_NUM8            , SDLK_KP_8, INTNAME("Num 8")},
-  { KID_NUM9            , SDLK_KP_9, INTNAME("Num 9")},
-  { KID_NUMDECIMAL      , SDLK_KP_PERIOD, INTNAME("Num .")},
-                            
-// numpad gray keys         
-  { KID_NUMLOCK         , SDLK_NUMLOCKCLEAR,     INTNAME("Num Lock")},
-  { KID_NUMSLASH        , SDLK_KP_DIVIDE,   INTNAME("Num /")},
-  { KID_NUMMULTIPLY     , SDLK_KP_MULTIPLY, INTNAME("Num *")},
-  { KID_NUMMINUS        , SDLK_KP_MINUS,    INTNAME("Num -")},
-  { KID_NUMPLUS         , SDLK_KP_PLUS,     INTNAME("Num +")},
-  { KID_NUMENTER        , SDLK_KP_ENTER,    TRANAME("Num Enter")},
+// row with F-keys
+  { KID_F1, SDL_SCANCODE_F1, INTNAME("F1")},
+  { KID_F2, SDL_SCANCODE_F2, INTNAME("F2")},
+  { KID_F3, SDL_SCANCODE_F3, INTNAME("F3")},
+  { KID_F4, SDL_SCANCODE_F4, INTNAME("F4")},
+  { KID_F5, SDL_SCANCODE_F5, INTNAME("F5")},
+  { KID_F6, SDL_SCANCODE_F6, INTNAME("F6")},
+  { KID_F7, SDL_SCANCODE_F7, INTNAME("F7")},
+  { KID_F8, SDL_SCANCODE_F8, INTNAME("F8")},
+  { KID_F9, SDL_SCANCODE_F9, INTNAME("F9")},
+  { KID_F10, SDL_SCANCODE_F10, INTNAME("F10")},
+  { KID_F11, SDL_SCANCODE_F11, INTNAME("F11")},
+  { KID_F12, SDL_SCANCODE_F12, INTNAME("F12")},
+
+// extra keys
+  { KID_ESCAPE, SDL_SCANCODE_ESCAPE, TRANAME("Escape")},
+  { KID_TILDE, SDL_SCANCODE_GRAVE, TRANAME("Tilde")},
+  { KID_BACKSPACE, SDL_SCANCODE_BACKSPACE, TRANAME("Backspace")},
+  { KID_TAB, SDL_SCANCODE_TAB, TRANAME("Tab")},
+  { KID_CAPSLOCK, SDL_SCANCODE_CAPSLOCK, TRANAME("Caps Lock")},
+  { KID_ENTER, SDL_SCANCODE_RETURN, TRANAME("Enter")},
+  { KID_SPACE, SDL_SCANCODE_SPACE, TRANAME("Space")},
+
+// modifier keys
+  { KID_LSHIFT, SDL_SCANCODE_LSHIFT, TRANAME("Left Shift")},
+  { KID_RSHIFT, SDL_SCANCODE_RSHIFT, TRANAME("Right Shift")},
+  { KID_LCONTROL, SDL_SCANCODE_LCTRL, TRANAME("Left Control")},
+  { KID_RCONTROL, SDL_SCANCODE_RCTRL, TRANAME("Right Control")},
+  { KID_LALT, SDL_SCANCODE_LALT, TRANAME("Left Alt")},
+  { KID_RALT, SDL_SCANCODE_RALT, TRANAME("Right Alt")},
+
+// navigation keys
+  { KID_ARROWUP, SDL_SCANCODE_UP, TRANAME("Arrow Up")},
+  { KID_ARROWDOWN, SDL_SCANCODE_DOWN, TRANAME("Arrow Down")},
+  { KID_ARROWLEFT, SDL_SCANCODE_LEFT, TRANAME("Arrow Left")},
+  { KID_ARROWRIGHT, SDL_SCANCODE_RIGHT, TRANAME("Arrow Right")},
+  { KID_INSERT, SDL_SCANCODE_INSERT, TRANAME("Insert")},
+  { KID_DELETE, SDL_SCANCODE_DELETE, TRANAME("Delete")},
+  { KID_HOME, SDL_SCANCODE_HOME, TRANAME("Home")},
+  { KID_END, SDL_SCANCODE_END, TRANAME("End")},
+  { KID_PAGEUP, SDL_SCANCODE_PAGEUP, TRANAME("Page Up")},
+  { KID_PAGEDOWN, SDL_SCANCODE_PAGEDOWN, TRANAME("Page Down")},
+  { KID_PRINTSCR, SDL_SCANCODE_PRINTSCREEN, TRANAME("Print Screen")},
+  { KID_SCROLLLOCK, SDL_SCANCODE_SCROLLLOCK, TRANAME("Scroll Lock")},
+  { KID_PAUSE, SDL_SCANCODE_PAUSE, TRANAME("Pause")},
+
+// numpad numbers
+  { KID_NUM0, SDL_SCANCODE_KP_0, INTNAME("Num 0")},
+  { KID_NUM1, SDL_SCANCODE_KP_1, INTNAME("Num 1")},
+  { KID_NUM2, SDL_SCANCODE_KP_2, INTNAME("Num 2")},
+  { KID_NUM3, SDL_SCANCODE_KP_3, INTNAME("Num 3")},
+  { KID_NUM4, SDL_SCANCODE_KP_4, INTNAME("Num 4")},
+  { KID_NUM5, SDL_SCANCODE_KP_5, INTNAME("Num 5")},
+  { KID_NUM6, SDL_SCANCODE_KP_6, INTNAME("Num 6")},
+  { KID_NUM7, SDL_SCANCODE_KP_7, INTNAME("Num 7")},
+  { KID_NUM8, SDL_SCANCODE_KP_8, INTNAME("Num 8")},
+  { KID_NUM9, SDL_SCANCODE_KP_9, INTNAME("Num 9")},
+  { KID_NUMDECIMAL, SDL_SCANCODE_KP_PERIOD, INTNAME("Num .")},
+
+// numpad gray keys
+  { KID_NUMLOCK, SDL_SCANCODE_NUMLOCKCLEAR, INTNAME("Num Lock")},
+  { KID_NUMSLASH, SDL_SCANCODE_KP_DIVIDE, INTNAME("Num /")},
+  { KID_NUMMULTIPLY, SDL_SCANCODE_KP_MULTIPLY, INTNAME("Num *")},
+  { KID_NUMMINUS, SDL_SCANCODE_KP_MINUS, INTNAME("Num -")},
+  { KID_NUMPLUS, SDL_SCANCODE_KP_PLUS, INTNAME("Num +")},
+  { KID_NUMENTER, SDL_SCANCODE_KP_ENTER, TRANAME("Num Enter")},
 
 // mouse buttons
-  { KID_MOUSE1          , -1, TRANAME("Mouse Button 1")},
-  { KID_MOUSE2          , -1, TRANAME("Mouse Button 2")},
-  { KID_MOUSE3          , -1, TRANAME("Mouse Button 3")},
-  { KID_MOUSE4          , -1, TRANAME("Mouse Button 4")},
-  { KID_MOUSE5          , -1, TRANAME("Mouse Button 5")},
-  { KID_MOUSEWHEELUP    , -1, TRANAME("Mouse Wheel Up")},
-  { KID_MOUSEWHEELDOWN  , -1, TRANAME("Mouse Wheel Down")},
+  { KID_MOUSE1, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 1")},
+  { KID_MOUSE2, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 2")},
+  { KID_MOUSE3, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 3")},
+  { KID_MOUSE4, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 4")},
+  { KID_MOUSE5, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 5")},
+  { KID_MOUSEWHEELUP, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Wheel Up")},
+  { KID_MOUSEWHEELDOWN, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Wheel Down")},
 
 // 2nd mouse buttons
-  { KID_2MOUSE1         , -1, TRANAME("2nd Mouse Button 1")},
-  { KID_2MOUSE2         , -1, TRANAME("2nd Mouse Button 2")},
-  { KID_2MOUSE3         , -1, TRANAME("2nd Mouse Button 3")},
+  { KID_2MOUSE1, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 1")},
+  { KID_2MOUSE2, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 2")},
+  { KID_2MOUSE3, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 3")},
 
 };
 
@@ -246,12 +246,13 @@ static void MakeConversionTables(void)
     const KeyConversion &kc = _akcKeys[iKey];
 
     // get codes
-    const INDEX iKID  = kc.kc_iKID;
-    //INDEX iScan = kc.kc_iScanCode;
-    const SDL_Keycode iVirt = kc.kc_iVirtKey;
+    const INDEX iKID = kc.kc_iKID;
+    const SDL_Scancode iScan = kc.kc_iScanCode;
 
-    if (iVirt>=0) {
-      _aiScancodeToKid[SDL_GetScancodeFromKey(iVirt)] = iKID;
+    // Scancodes identify physical keys, independently of the active layout.
+    if (iScan != SDL_SCANCODE_UNKNOWN) {
+      ASSERT(_aiScancodeToKid[iScan] == -1);
+      _aiScancodeToKid[iScan] = iKID;
     }
   }
 
@@ -280,7 +281,7 @@ static void SetKeyFromEvent(const SDL_Event *event, const BOOL bDown)
   ASSERT((event->type == SDL_KEYUP) || (event->type == SDL_KEYDOWN));
 
   if ( (event->key.keysym.mod & KMOD_CTRL) &&
-       (event->key.keysym.sym == SDLK_g) &&
+       (event->key.keysym.scancode == SDL_SCANCODE_G) &&
        (event->type == SDL_KEYDOWN) &&
        (inp_bSDLPermitCtrlG) )
   {
@@ -738,32 +739,15 @@ void CInput::GetInput(BOOL bPreScan)
     // clear button's buffer
     memset( inp_ubButtonsBuffer, 0, sizeof( inp_ubButtonsBuffer));
 
-    const Uint8 *keystate = SDL_GetKeyboardState(NULL);
     // for each Key
     for (INDEX iKey=0; iKey<static_cast<INDEX>(ARRAYCOUNT(_akcKeys)); iKey++) {
       const KeyConversion &kc = _akcKeys[iKey];
       // get codes
-      INDEX iKID  = kc.kc_iKID;
-      //INDEX iScan = kc.kc_iScanCode;
-      INDEX iVirt = kc.kc_iVirtKey;
-      // if reading async keystate
-      if (0/*inp_iKeyboardReadingMethod==0*/) {
-        // if there is a valid virtkey
-        if (iVirt>=0) {
-          // is state is pressed
-          if (keystate[SDL_GetScancodeFromKey((SDL_Keycode)iVirt)]) {
-            // mark it as pressed
-            inp_ubButtonsBuffer[iKID] = 0xFF;
-          }
-        }
-      }
-      else
-      {
-        // if snooped that key is pressed
-        if (_abKeysPressed[iKID]) {
-          // mark it as pressed
-          inp_ubButtonsBuffer[iKID] = 0xFF;
-        }
+      const INDEX iKID = kc.kc_iKID;
+      // if snooped that key is pressed
+      if (_abKeysPressed[iKID]) {
+        // mark it as pressed
+        inp_ubButtonsBuffer[iKID] = 0xFF;
       }
     }
   }

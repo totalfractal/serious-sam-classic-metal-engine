@@ -57,6 +57,13 @@ static inline void BoxToGrid(
   iMinZ = (Isinf(fMinZ))?INDEX(GRID_MIN):Clamp(INDEX(floor(fMinZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
   iMaxX = (Isinf(fMaxX))?INDEX(GRID_MIN):Clamp(INDEX(ceil(fMaxX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
   iMaxZ = (Isinf(fMaxZ))?INDEX(GRID_MIN):Clamp(INDEX(ceil(fMaxZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
+#elif defined(__aarch64__)
+  // AArch64 float-to-int conversion saturates infinities to INT_MAX, which would
+  // make the grid loop over all cells. Use the same single-cell fallback as ARM32.
+  iMinX = (isfinite(fMinX))?Clamp(INDEX(floor(fMinX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
+  iMinZ = (isfinite(fMinZ))?Clamp(INDEX(floor(fMinZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
+  iMaxX = (isfinite(fMaxX))?Clamp(INDEX(ceil(fMaxX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
+  iMaxZ = (isfinite(fMaxZ))?Clamp(INDEX(ceil(fMaxZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
 #else
   iMinX = INDEX(floor(fMinX/GRID_CELLSIZE));
   iMinZ = INDEX(floor(fMinZ/GRID_CELLSIZE));

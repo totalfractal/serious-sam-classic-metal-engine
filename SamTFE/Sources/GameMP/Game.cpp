@@ -3062,6 +3062,14 @@ CTFileName CGame::GetQuickSaveName(BOOL bSave)
 
 void CGame::GameMainLoop(void)
 {
+  // Let the in-game Game Options menu change the violence type immediately.
+  if (gm_bGameOn) {
+    CSessionProperties *psp = (CSessionProperties *)_pNetwork->GetSessionProperties();
+    if (psp != NULL && psp->sp_bSinglePlayer) {
+      psp->sp_iBlood = Clamp(gam_iBlood, (INDEX)0, (INDEX)3);
+      psp->sp_bGibs = gam_bGibs;
+    }
+  }
   if (gam_bQuickSave && GetSP()->sp_gmGameMode!=CSessionProperties::GM_FLYOVER) {
     if (gam_bQuickSave==2) {
       _tvMenuQuickSave = _pTimer->GetHighPrecisionTimer();

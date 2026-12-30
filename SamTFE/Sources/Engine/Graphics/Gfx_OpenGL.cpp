@@ -364,6 +364,8 @@ void CGfxLibrary::InitContext_OGL(void)
 
   // test for clamp to edge
   TestExtension_OGL( GLF_EXT_EDGECLAMP, "GL_EXT_texture_edge_clamp");
+  // macOS exposes GL_CLAMP_TO_EDGE via the SGIS alias, not the EXT one.
+  TestExtension_OGL( GLF_EXT_EDGECLAMP, "GL_SGIS_texture_edge_clamp");
 
   // test for clip volume hint
   TestExtension_OGL( GLF_EXT_CLIPHINT, "GL_EXT_clip_volume_hint");

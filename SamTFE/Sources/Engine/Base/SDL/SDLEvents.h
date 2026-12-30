@@ -15,6 +15,7 @@ typedef struct SSAM_SDL_MSG {
   WPARAM wParam; 
   LPARAM lParam; 
   Uint16 unicode;
+  SDL_Scancode scancode;
 } MSG, *PMSG;
 
 #define PM_REMOVE         37337   // super l33t.  :)
