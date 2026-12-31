@@ -144,6 +144,7 @@ void MtlRenderState::Reset()
   bDepthWrite = false;
   bAlphaTest = false;
   bBlending = false;
+  bTextureEnvBlend = false;
   bDepthBias = false;
   bFrontCCW = true;
   eDepthFunc = GFX_LESS;
@@ -162,6 +163,7 @@ bool MtlRenderState::operator==(const MtlRenderState &o) const
 {
   if (bDepthTest != o.bDepthTest || bDepthWrite != o.bDepthWrite
    || bAlphaTest != o.bAlphaTest || bBlending != o.bBlending
+   || bTextureEnvBlend != o.bTextureEnvBlend
    || bDepthBias != o.bDepthBias || bFrontCCW != o.bFrontCCW
    || eDepthFunc != o.eDepthFunc || eCullFace != o.eCullFace
    || eBlendSrc != o.eBlendSrc || eBlendDst != o.eBlendDst
@@ -193,6 +195,7 @@ unsigned long long MtlRenderState::GetKey() const
   k |= (unsigned long long)(bWriteG ? 1 : 0) << 21;
   k |= (unsigned long long)(bWriteB ? 1 : 0) << 22;
   k |= (unsigned long long)(bWriteA ? 1 : 0) << 23;
+  k |= (unsigned long long)(bTextureEnvBlend ? 1 : 0) << 24;
   return k;
 }
 
@@ -314,6 +317,33 @@ fragment float4 ss_fragment_alpha(MtlVarying in [[stage_in]],
     return c;
 }
 
+fragment float4 ss_fragment_envblend(MtlVarying in [[stage_in]],
+                                     constant MtlDrawUniforms &u [[buffer(0)]],
+                                     texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]],
+                                     texture2d<float> t1 [[texture(1)]], sampler s1 [[sampler(1)]],
+                                     texture2d<float> t2 [[texture(2)]], sampler s2 [[sampler(2)]],
+                                     texture2d<float> t3 [[texture(3)]], sampler s3 [[sampler(3)]])
+{
+    if (u.clipPlaneEnabled != 0 && dot(u.clipPlane, in.clipPosition) < 0.0)
+        discard_fragment();
+
+    float4 uv0 = u.textureMatrices[0] * in.uv0;
+    float4 uv1 = u.textureMatrices[1] * in.uv1;
+    float4 uv2 = u.textureMatrices[2] * in.uv2;
+    float4 uv3 = u.textureMatrices[3] * in.uv3;
+    float4 vertexColor = u.useVertexColor != 0 ? in.color : u.constantColor;
+    float4 tex0 = t0.sample(s0, uv0.xy / uv0.w);
+    float4 otherTextures = t1.sample(s1, uv1.xy / uv1.w) *
+                           t2.sample(s2, uv2.xy / uv2.w) *
+                           t3.sample(s3, uv3.xy / uv3.w);
+
+    // GL_TEXTURE_ENV_MODE GL_BLEND with the default (zero) environment color:
+    // Cv = Cf * (1 - Ct) for color, Av = Af * At for alpha (At is 1 for RGB textures).
+    float4 c = float4(vertexColor.rgb * (1.0 - tex0.rgb) * otherTextures.rgb,
+                      vertexColor.a * tex0.a * otherTextures.a) * u.colorScale;
+    return c;
+}
+
 struct MtlClearOut
 {
     float4 position [[position]];
@@ -380,6 +410,7 @@ struct MtlImpl
   id<MTLFunction> fnVertex;
   id<MTLFunction> fnFragment;
   id<MTLFunction> fnFragmentAlpha;
+  id<MTLFunction> fnFragmentEnvBlend;
   id<MTLFunction> fnClearVertex;
   id<MTLFunction> fnClearFragment;
   id<MTLFunction> fnDepthClearFragment;
@@ -420,7 +451,8 @@ struct MtlImpl
 
   MtlImpl()
   : device(nil), queue(nil), sdlView(NULL), window(NULL), layer(nil),
-    fnVertex(nil), fnFragment(nil), fnFragmentAlpha(nil), fnClearVertex(nil), fnClearFragment(nil),
+    fnVertex(nil), fnFragment(nil), fnFragmentAlpha(nil), fnFragmentEnvBlend(nil),
+    fnClearVertex(nil), fnClearFragment(nil),
     fnDepthClearFragment(nil), clearColorPipeline(nil), clearDepthPipeline(nil),
     depthTexture(nil), depthWidth(0), depthHeight(0), depthValid(false),
     whiteTexture(nil), whiteSampler(nil),
@@ -481,7 +513,8 @@ static id<MTLRenderPipelineState> MtlGetPipeline(MtlImpl *m, const MtlRenderStat
 
   MTLRenderPipelineDescriptor *pd = [[MTLRenderPipelineDescriptor alloc] init];
   pd.vertexFunction = m->fnVertex;
-  pd.fragmentFunction = st.bAlphaTest ? m->fnFragmentAlpha : m->fnFragment;
+  if (st.bTextureEnvBlend) pd.fragmentFunction = m->fnFragmentEnvBlend;
+  else pd.fragmentFunction = st.bAlphaTest ? m->fnFragmentAlpha : m->fnFragment;
   pd.rasterSampleCount = 1;
   pd.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
   pd.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
@@ -726,10 +759,12 @@ BOOL MtlMain::InitDriver_Metal()
     m->fnVertex = [library newFunctionWithName:@"ss_vertex"];
     m->fnFragment = [library newFunctionWithName:@"ss_fragment"];
     m->fnFragmentAlpha = [library newFunctionWithName:@"ss_fragment_alpha"];
+    m->fnFragmentEnvBlend = [library newFunctionWithName:@"ss_fragment_envblend"];
     m->fnClearVertex = [library newFunctionWithName:@"ss_clear_vertex"];
     m->fnClearFragment = [library newFunctionWithName:@"ss_clear_fragment"];
     m->fnDepthClearFragment = [library newFunctionWithName:@"ss_depth_clear_fragment"];
     if (m->fnVertex == nil || m->fnFragment == nil || m->fnFragmentAlpha == nil
+        || m->fnFragmentEnvBlend == nil
         || m->fnClearVertex == nil || m->fnClearFragment == nil || m->fnDepthClearFragment == nil) {
       FatalError("Metal: shader function lookup failed");
       return FALSE;
@@ -803,6 +838,7 @@ void MtlMain::EndDriver_Metal()
   m->fnVertex = nil;
   m->fnFragment = nil;
   m->fnFragmentAlpha = nil;
+  m->fnFragmentEnvBlend = nil;
   m->fnClearVertex = nil;
   m->fnClearFragment = nil;
   m->fnDepthClearFragment = nil;

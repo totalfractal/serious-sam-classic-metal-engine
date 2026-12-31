@@ -199,6 +199,9 @@ extern void (*gfxSetTextureWrapping)( enum GfxWrap eWrapU, enum GfxWrap eWrapV);
 // set texture modulation mode (1X or 2X)
 extern void (*gfxSetTextureModulation)( INDEX iScale);
 
+// switch the texture environment between GL_MODULATE and GL_BLEND (used by bump mapping)
+extern void gfxSetTextureEnvBlend( BOOL bEnable);
+
 // set texture unit as active
 extern void gfxSetTextureUnit( INDEX iUnit);
 
@@ -315,5 +318,4 @@ extern void d3dSetVertexShader(DWORD dwHandle);
 }
 
 #endif /* include-once wrapper. */
-
 

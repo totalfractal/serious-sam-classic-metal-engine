@@ -2071,7 +2071,8 @@ srfVtxLoop:
   // if this model has bump mapping
   _bHasBump = FALSE;
   CTextureData *ptdBump = (CTextureData*)mo_toBump.GetData();
-  if( (_ulMipLayerFlags&SRF_BUMP) && mdl_bRenderBump && ptdBump!=NULL && bAllLayers && _eAPI == GAT_OGL)
+  if( (_ulMipLayerFlags&SRF_BUMP) && mdl_bRenderBump && ptdBump!=NULL && bAllLayers
+   && (_eAPI == GAT_OGL || _eAPI == GAT_MTL))
   {
     _pfModelProfile.StartTimer( CModelProfile::PTI_VIEW_RENDER_BUMP);
     _pfModelProfile.IncrementTimerAveragingCounter( CModelProfile::PTI_VIEW_RENDER_BUMP, _ctAllSrfVx);
@@ -2160,7 +2161,7 @@ srfVtxLoop:
 
     // setup texture array and rendering mode for 2nd pass
     gfxSetTexCoordArray(&_atexSrfBase[0], FALSE); // pglTexCoordPointer( 2, GL_FLOAT, 0, &_atexSrfBase[0]);
-    pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
+    gfxSetTextureEnvBlend( TRUE);
     gfxEnableBlend();
     gfxBlendFunc(GFX_ONE, GFX_ONE); //pglBlendFunc( GL_ONE, GL_ONE);
     gfxDisableDepthWrite();  //pglDepthMask( GL_FALSE);
@@ -2170,7 +2171,7 @@ srfVtxLoop:
     RenderOneSide( rm, FALSE, SRF_BUMP);
 
     // restore texture modulation
-    pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    gfxSetTextureEnvBlend( FALSE);
 
     // bump rendering done
     _bHasBump = TRUE;
@@ -3496,7 +3497,6 @@ void RenderBatchedSimpleShadows_View(void)
   if( bModelSetupTimer) _sfStats.StartTimer(CStatForm::STI_MODELSETUP);
   _pfModelProfile.StopTimer( CModelProfile::PTI_VIEW_SIMP_BATCHED);
 }
-
 
 
 

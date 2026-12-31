@@ -69,6 +69,7 @@ struct MtlRenderState
   bool bDepthWrite;
   bool bAlphaTest;
   bool bBlending;
+  bool bTextureEnvBlend;
   bool bDepthBias;
   bool bFrontCCW;
   GfxComp eDepthFunc;
