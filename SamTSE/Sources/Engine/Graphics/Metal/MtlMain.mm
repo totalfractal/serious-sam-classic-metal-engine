@@ -290,7 +290,9 @@ fragment float4 ss_fragment(MtlVarying in [[stage_in]],
     float4 vertexColor = u.useVertexColor != 0 ? in.color : u.constantColor;
     float4 c = t0.sample(s0, uv0.xy / uv0.w) * t1.sample(s1, uv1.xy / uv1.w) *
                t2.sample(s2, uv2.xy / uv2.w) * t3.sample(s3, uv3.xy / uv3.w) *
-               vertexColor * u.colorScale;
+               vertexColor;
+    // GL_RGB_SCALE_EXT scales only RGB; alpha stays unscaled for alpha test/blending.
+    c.rgb *= u.colorScale;
     return c;
 }
 
@@ -311,7 +313,9 @@ fragment float4 ss_fragment_alpha(MtlVarying in [[stage_in]],
     float4 vertexColor = u.useVertexColor != 0 ? in.color : u.constantColor;
     float4 c = t0.sample(s0, uv0.xy / uv0.w) * t1.sample(s1, uv1.xy / uv1.w) *
                t2.sample(s2, uv2.xy / uv2.w) * t3.sample(s3, uv3.xy / uv3.w) *
-               vertexColor * u.colorScale;
+               vertexColor;
+    // GL_RGB_SCALE_EXT scales only RGB; alpha stays unscaled for alpha test/blending.
+    c.rgb *= u.colorScale;
     if (c.a < 0.5)
         discard_fragment();
     return c;
@@ -340,7 +344,8 @@ fragment float4 ss_fragment_envblend(MtlVarying in [[stage_in]],
     // GL_TEXTURE_ENV_MODE GL_BLEND with the default (zero) environment color:
     // Cv = Cf * (1 - Ct) for color, Av = Af * At for alpha (At is 1 for RGB textures).
     float4 c = float4(vertexColor.rgb * (1.0 - tex0.rgb) * otherTextures.rgb,
-                      vertexColor.a * tex0.a * otherTextures.a) * u.colorScale;
+                      vertexColor.a * tex0.a * otherTextures.a);
+    c.rgb *= u.colorScale;
     return c;
 }
 
