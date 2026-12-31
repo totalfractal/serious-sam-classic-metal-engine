@@ -21,8 +21,11 @@ layout(push_constant) uniform ColorScale
 
 void main()
 {
-   outColor = 
+   vec4 c =
      texture(aTexture0, inTexCoord01.xy) * texture(aTexture1, inTexCoord01.zw) *
      texture(aTexture2, inTexCoord23.xy) * texture(aTexture3, inTexCoord23.zw) *
-     inColor * colorScale.scale;
+     inColor;
+   // GL_RGB_SCALE_EXT scales only RGB; alpha stays unscaled for alpha test/blending.
+   c.rgb *= colorScale.scale;
+   outColor = c;
 }
