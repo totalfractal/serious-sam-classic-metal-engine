@@ -414,9 +414,25 @@ void CGfxLibrary::InitAPIs(void)
 #ifdef SE1_VULKAN
 
   CPrintF("GfxLibrary: Vulkan InitAPIs.\n");
+  gl_gaAPI[GAT_VK].ga_ctAdapters = 0;
+  gl_gaAPI[GAT_VK].ga_iCurrentAdapter = 0;
+
+  VkApplicationInfo tempAppInfo = {};
+  tempAppInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+  tempAppInfo.pApplicationName = "Temp VK to get GPU list";
+  tempAppInfo.pEngineName = "Serious Engine 1";
+  tempAppInfo.apiVersion = VK_API_VERSION_1_2;
+
   VkInstance tempVkInstance;  
   VkInstanceCreateInfo instanceInfo = {};
   instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+  instanceInfo.pApplicationInfo = &tempAppInfo;
+#ifdef __APPLE__
+  const char *aszPortabilityExtensions[] = { "VK_KHR_portability_enumeration" };
+  instanceInfo.enabledExtensionCount = 1;
+  instanceInfo.ppEnabledExtensionNames = aszPortabilityExtensions;
+  instanceInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+#endif
   VkResult r = vkCreateInstance(&instanceInfo, nullptr, &tempVkInstance);
   if (r != VK_SUCCESS)
   {
