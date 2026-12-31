@@ -415,6 +415,7 @@ void SvkMain::Reset_Vulkan()
   gl_VkShaderModuleVert = VK_NULL_HANDLE;
   gl_VkShaderModuleFrag = VK_NULL_HANDLE;
   gl_VkShaderModuleFragAlpha = VK_NULL_HANDLE;
+  gl_VkShaderModuleFragEnvBlend = VK_NULL_HANDLE;
   gl_VkShaderModuleVertOcclusion = VK_NULL_HANDLE;
   gl_VkShaderModuleFragOcclusion = VK_NULL_HANDLE;
   gl_VkPreviousPipeline = nullptr;

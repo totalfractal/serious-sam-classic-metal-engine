@@ -376,6 +376,25 @@ __extern void gfxSetTextureUnit( INDEX iUnit)
 }
 
 
+// switch the texture environment between GL_MODULATE and GL_BLEND
+__extern void gfxSetTextureEnvBlend( BOOL bEnable)
+{
+  const GfxAPIType eAPI = _pGfx->gl_eCurrentAPI;
+  ASSERT( GfxValidApi(eAPI) );
+
+  if( eAPI==GAT_OGL) {
+    pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, bEnable ? GL_BLEND : GL_MODULATE);
+  }
+#ifdef SE1_VULKAN
+  else if( eAPI==GAT_VK) {
+    SvkPipelineStateFlags &flags = _pGfx->gl_SvkMain->GetPipelineState();
+    if( bEnable) flags |= SVK_PLS_TEXTURE_ENV_BLEND_BOOL;
+    else flags &= ~SVK_PLS_TEXTURE_ENV_BLEND_BOOL;
+  }
+#endif
+}
+
+
 
 // set texture as current
 __extern void gfxSetTexture( ULONG &ulTexObject, CTexParams &tpLocal)

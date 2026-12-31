@@ -90,6 +90,7 @@ public:
   VkShaderModule                  gl_VkShaderModuleVert;
   VkShaderModule                  gl_VkShaderModuleFrag;
   VkShaderModule                  gl_VkShaderModuleFragAlpha;
+  VkShaderModule                  gl_VkShaderModuleFragEnvBlend;
   VkShaderModule                  gl_VkShaderModuleVertOcclusion;
   VkShaderModule                  gl_VkShaderModuleFragOcclusion;
 

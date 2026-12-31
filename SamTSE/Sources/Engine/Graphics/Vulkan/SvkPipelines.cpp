@@ -38,7 +38,16 @@ SvkPipelineState &SvkMain::GetPipeline(SvkPipelineStateFlags flags)
   }
 
   VkShaderModule vert = gl_VkShaderModuleVert;
-  VkShaderModule frag = (flags & SVK_PLS_ALPHA_ENABLE_BOOL) ? gl_VkShaderModuleFragAlpha : gl_VkShaderModuleFrag;
+  VkShaderModule frag = gl_VkShaderModuleFrag;
+  if (flags & SVK_PLS_TEXTURE_ENV_BLEND_BOOL)
+  {
+    ASSERT(!(flags & SVK_PLS_ALPHA_ENABLE_BOOL));
+    frag = gl_VkShaderModuleFragEnvBlend;
+  }
+  else if (flags & SVK_PLS_ALPHA_ENABLE_BOOL)
+  {
+    frag = gl_VkShaderModuleFragAlpha;
+  }
 
   // if not found, create new pipeline with specified flags
   return CreatePipeline(flags, *gl_VkDefaultVertexLayout, vert, frag);
